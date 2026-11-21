@@ -153,13 +153,19 @@ def build_retrieval_pipeline(pdf_path):
                 "png"
             )
 
-            visual_description = (
-                analyze_page_image(
+            try:
+                visual_description = analyze_page_image(
                     gemini_client,
                     image_bytes
                 )
-            )
+                print("✓ Visual analysis completed")
 
+            except Exception as e:
+                print(
+                    f"⚠ Visual analysis failed on page {page_number}: {e}. "
+                    "Continuing with text only."
+                )
+                visual_description = ""
             print(
                 "✓ Visual analysis completed"
             )
