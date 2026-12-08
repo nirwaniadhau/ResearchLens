@@ -132,7 +132,8 @@ When a user asks a question:
 1. FAISS retrieves semantically relevant chunks.
 2. BM25 retrieves keyword-relevant chunks.
 3. LangChain's EnsembleRetriever combines the results.
-4. Relevant document context is passed to the generation pipeline.
+4. Optionally, a cross-encoder reorders a wider candidate pool and the best three are kept (sidebar toggle, `--rerank`, or `RERANK=1`; off by default, about one second slower).
+5. Relevant document context is passed to the generation pipeline.
 
 ### 4. Answer Generation
 
@@ -164,15 +165,38 @@ When a user asks a question:
 
 ## 📊 Retrieval Evaluation
 
-ResearchLens includes an evaluation dataset to compare the performance of different retrieval strategies.
+ResearchLens ships an evaluation harness for comparing retrieval strategies. Three evaluations were run, each with a different purpose and a different notion of "relevant", so their numbers should **not** be compared with each other.
 
-The following results were recorded on 29 answerable evaluation queries written for a **single 10-page paper** (`data/papers/sample_paper_dlp.pdf`). Relevance is judged at **page level**, so these numbers are indicative, not a general benchmark. A larger multi-paper, passage-level evaluation is planned.
+### 1. Development paper (page-level, 29 questions)
+
+Questions written for a single 10-page paper (`data/papers/sample_paper_dlp.pdf`); a result counts as relevant if it comes from the right **page**. This is where the strategies were first tried, so treat it as a development set.
 
 | Retrieval Strategy   |  Recall\@1 | Recall\@3 |
 | -------------------- | ---------: | --------: |
 | FAISS                |     62.07% |    93.10% |
 | BM25                 |     58.62% |    89.66% |
 | **Hybrid Retrieval** | **79.31%** |  **100%** |
+
+### 2. Held-out papers (passage-level, 23 questions)
+
+23 answerable questions on four other papers (BERT, ViT, TabNet, a machine-learning survey), none of which the settings were tuned on, plus 4 unanswerable questions. Every question was drafted with an LLM and then reviewed by hand (about half of the drafts were dropped or rewritten: reference-list entries, table markup, questions that did not stand alone). A retrieved chunk is relevant only if it contains the question's verbatim evidence quote, which is stricter than page-level scoring. Values are mean (95% bootstrap CI), with text and figure descriptions both indexed.
+
+| Strategy | Hit@1 | Hit@3 | Hit@5 | MRR | Latency/query |
+|---|---|---|---|---|---|
+| FAISS | 56.5% (35-74) | 73.9% (57-91) | 78.3% (61-96) | 0.661 (0.50-0.82) | 16 ms |
+| BM25 | 69.6% (52-87) | 82.6% (65-96) | 95.7% (87-100) | 0.792 (0.66-0.92) | 1 ms |
+| Hybrid | 69.6% (52-87) | 82.6% (65-96) | 82.6% (65-96) | 0.778 (0.63-0.91) | 15 ms |
+| Hybrid + rerank | 69.6% (52-87) | 91.3% (78-100) | 91.3% (78-100) | 0.800 (0.67-0.92) | 1077 ms |
+
+Paired differences over the same 23 questions (full tables from `compare_runs`):
+
+- **Hybrid vs BM25:** no measurable gain. Hit@1 and Hit@3 are identical; Hit@5 is lower for hybrid (-0.13, CI -0.26 to +0.00).
+- **Reranker vs hybrid:** Hit@1 unchanged, Hit@3/Hit@5 +0.087 (CI +0.00 to +0.22), MRR +0.02 (CI -0.09 to +0.14). Not distinguishable from no effect.
+- **Visual descriptions vs text-only:** slightly negative on these text-style questions (MRR -0.03, CI -0.09 to +0.00), as extra figure chunks compete with text chunks.
+
+### 3. Figure-only questions (fact-level, 9 questions)
+
+`eval/visual_questions.json` asks about facts that appear only in figures. Visual descriptions made 3 of the 9 facts retrievable that the PDF parser had missed. On this set the cross-encoder reranker improved MRR by +0.22 (paired 95% CI +0.09 to +0.37).
 
 ### Running the evaluation
 
@@ -229,14 +253,19 @@ Output: Hit@K, MRR with 95% bootstrap confidence intervals per strategy (FAISS /
 
 ### Key Observations
 
-- FAISS provides semantic retrieval based on contextual similarity.
-- BM25 complements semantic search by matching important keywords.
-- Hybrid retrieval achieved the highest Recall\@1 among the evaluated approaches.
-- Hybrid retrieval achieved 100% Recall\@3 on this evaluation set.
+- **Hybrid retrieval did not generalise as well as the first result suggested.** It clearly beat both single retrievers on the development paper, but on the held-out papers it only tied BM25 (and was slightly worse at depth 5). The honest reading is "no worse than the best single retriever, not reliably better".
+- **Dense retrieval alone (FAISS, MiniLM embeddings) was the weakest** on both sets.
+- **The reranker has a clear effect in one setting only:** figure-only questions. On text questions it was inside the noise, and it costs about one second per query, so it is **off by default** (sidebar toggle in the app, `--rerank` in the CLI, or `RERANK=1`).
+- **Visual descriptions help when a question needs a figure and are roughly neutral to slightly harmful otherwise.**
+- **Reranking and question type:** conceptual questions got worse with the reranker on both sets (held-out: 80% to 40% Hit@1, 2 of 5 questions). The sample is far too small to conclude anything; it is noted as a lead, not a finding.
 
-These results demonstrate the benefit of combining semantic and lexical retrieval for research-paper question answering.
+### Limitations of this evaluation
 
-*Note: These are retrieval metrics, not end-to-end answer accuracy or faithfulness measurements.*
+- 23 held-out questions over four papers is small: the confidence intervals are wide, so differences of a few points are not meaningful.
+- Questions were drafted by an LLM from the passages themselves and share wording with their evidence, which favours keyword search (BM25). The held-out BM25 numbers are probably optimistic for real user questions.
+- One person wrote and reviewed all questions.
+- Passage-level scoring credits only chunks containing the exact evidence quote, so a retriever that returns a different chunk stating the same fact is scored as a miss.
+- These are retrieval metrics only. They do not measure answer accuracy, faithfulness, or whether the assistant correctly says "not in the paper" for unanswerable questions.
 
 ---
 
@@ -397,7 +426,8 @@ After uploading a research paper, users can ask questions such as:
 
 ## 🔮 Future Improvements
 
-- Cross-encoder reranking to improve retrieval relevance.
+- Decide the reranking default on a larger, independently written question set.
+- An answer-level check that the assistant declines unanswerable questions.
 - More comprehensive RAG evaluation using faithfulness and answer-relevance metrics.
 - Clickable citations with supporting PDF page previews.
 - Multi-document question answering and research-paper comparison.

@@ -188,6 +188,17 @@ with st.sidebar:
 
     st.divider()
 
+    st.toggle(
+        "Cross-encoder reranking",
+        key="use_rerank",
+        help=(
+            "Reorders a wider candidate pool with a cross-encoder. "
+            "Helped figure/table questions in testing, was not clearly "
+            "better on text questions, and adds about 1 second per "
+            "question. Off by default."
+        )
+    )
+
     # --------------------------------------------------------
     # NEW CHAT
     # --------------------------------------------------------
@@ -562,6 +573,12 @@ else:
             ):
 
                 try:
+
+                    retriever = st.session_state.hybrid_retriever
+                    if hasattr(retriever, "use_rerank"):
+                        retriever.use_rerank = bool(
+                            st.session_state.get("use_rerank", False)
+                        )
 
                     answer, retrieved_docs = (
                         answer_question(

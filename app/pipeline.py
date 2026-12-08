@@ -1,3 +1,5 @@
+import os
+
 import pymupdf
 
 from app.ingestion.parser import parse_pdf
@@ -22,6 +24,11 @@ from app.retrieval.bm25 import (
 )
 from app.retrieval.hybrid import (
     create_hybrid_retriever
+)
+from app.retrieval.reranker import (
+    LazyCrossEncoder,
+    RerankingRetriever,
+    SwitchableRetriever
 )
 
 
@@ -202,21 +209,41 @@ def build_index(pdf_path, embeddings=None, use_visuals=True,
     return vector_store
 
 
-def build_hybrid_retriever(vector_store, k=3):
+def build_hybrid_retriever(vector_store, k=3, rerank=None, pool_k=10):
     """
-    Build the BM25 + FAISS hybrid retriever from an
-    existing vector store (freshly built or loaded).
+    Build the BM25 + FAISS hybrid retriever from an existing vector
+    store (freshly built or loaded).
+
+    The result can switch cross-encoder reranking on and off at query time
+    (`retriever.use_rerank`). Reranking draws on a wider pool (pool_k per
+    retriever, as in the evaluation) and returns the best k. It defaults
+    to the RERANK environment variable and is off unless that is "1".
     """
+
+    if rerank is None:
+        rerank = os.getenv("RERANK", "0") == "1"
 
     bm25_retriever = create_bm25_retriever(
         vector_store,
         k=k
     )
 
-    return create_hybrid_retriever(
+    plain = create_hybrid_retriever(
         vector_store,
         bm25_retriever,
         k=k
+    )
+
+    pool = create_hybrid_retriever(
+        vector_store,
+        create_bm25_retriever(vector_store, k=pool_k),
+        k=pool_k
+    )
+
+    return SwitchableRetriever(
+        plain,
+        RerankingRetriever(pool, LazyCrossEncoder(), top_n=k),
+        use_rerank=rerank
     )
 
 

@@ -40,6 +40,12 @@ def parse_args():
         action="store_true",
         help="Build and save the index, then exit",
     )
+    parser.add_argument(
+        "--rerank",
+        action="store_true",
+        help="Reorder candidates with a cross-encoder (about 1 s slower "
+             "per question; see the README for when it helps)",
+    )
     return parser.parse_args()
 
 
@@ -96,7 +102,9 @@ def main():
         print("Index ready.")
         return
 
-    retriever = build_hybrid_retriever(vector_store)
+    retriever = build_hybrid_retriever(
+        vector_store, rerank=True if args.rerank else None
+    )
     chat_loop(retriever, create_groq_client())
 
 
