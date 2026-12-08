@@ -182,7 +182,10 @@ Relevance is judged at **passage level**: each question stores a verbatim `evide
 # 1. Draft questions for a new paper, then review/edit them by hand
 python -m app.evaluation.generate_questions --paper data/papers/<paper>.pdf --n 12 --out eval/draft_<paper>.json
 
-# 2. Merge reviewed questions into eval/dataset.json, then run
+# 2. Review drafts (keep / edit / drop, add unanswerable ones); kept questions go into eval/dataset.json
+python -m app.evaluation.review_drafts eval/draft_<paper>.json
+
+# 3. Run
 python -m app.evaluation.run_eval --dataset eval/dataset.json --papers-dir data/papers
 
 # Ablation without visual analysis (no Gemini needed)
@@ -260,6 +263,7 @@ ResearchLens/
 │   │   ├── metrics.py           # Hit@K, Recall@K, MRR, bootstrap CI
 │   │   ├── passage_match.py     # passage-level relevance
 │   │   ├── generate_questions.py# LLM-drafted questions for review
+│   │   ├── review_drafts.py     # interactive review + merge of drafts
 │   │   ├── compare_runs.py      # paired comparison of two runs
 │   │   ├── followup_eval.py     # follow-up query strategies benchmark
 │   │   ├── retrieval_eval.py    # legacy page-level Recall@K
