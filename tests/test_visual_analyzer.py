@@ -217,3 +217,11 @@ def test_provider_order_parsing():
     assert provider_order("groq") == ["groq"]
     assert provider_order("Gemini, groq ,bogus") == ["gemini", "groq"]
     assert provider_order("") == []
+
+
+def test_request_too_large_is_not_retried_as_rate_limit():
+    err = RuntimeError(
+        "Error code: 429 - Request too large for model `qwen/qwen3.8-27b` "
+        "on output tokens per minute (OTPM): Limit 1000, Requested 1060.")
+    err.status_code = 429
+    assert classify_error(err) == ("bad_request", None)

@@ -177,6 +177,12 @@ def classify_error(error):
     code = getattr(error, "code", None) or getattr(error, "status_code", None)
     delay = parse_retry_delay(text)
 
+    # "Request too large ... output tokens per minute: Limit 1000,
+    # Requested 1060" comes back as a 429, but waiting never helps: the
+    # request itself exceeds the limit. Treat it as a page problem.
+    if "request too large" in lower:
+        return "bad_request", None
+
     if code == 429 or "resource_exhausted" in lower or "rate limit" in lower:
         daily = ("perday" in lower or "per day" in lower)
         if daily or (delay is not None and delay > 120):
@@ -223,6 +229,11 @@ class GeminiProvider:
 
 
 class GroqVisionProvider:
+    # Free-tier models can cap output tokens per minute (1000 seen for
+    # qwen3.x-27b), and a request whose expected output exceeds the cap is
+    # rejected outright. Stay under it; override with GROQ_MAX_TOKENS.
+    MAX_TOKENS = int(os.getenv("GROQ_MAX_TOKENS", "700"))
+
     def __init__(self, client, model, rpm):
         self.client, self.model = client, model
         self.name = f"groq:{model}"
@@ -238,6 +249,7 @@ class GroqVisionProvider:
                 {"type": "image_url", "image_url": {"url": data_uri}},
             ]}],
             temperature=0,
+            max_completion_tokens=self.MAX_TOKENS,
         )
         return response.choices[0].message.content or ""
 
