@@ -1,0 +1,185 @@
+"""
+Run the retrieval evaluation across papers and strategies.
+
+    python -m app.evaluation.run_eval \
+        --dataset eval/dataset.json --papers-dir data/papers
+
+Dataset format (list of objects):
+    {
+      "id": "p1-03",
+      "paper": "attention.pdf",              # file inside --papers-dir
+      "question": "...",
+      "ground_truth": "...",                 # short reference answer
+      "evidence": ["verbatim sentence from the paper", ...],
+      "question_type": "numerical",          # conceptual / numerical / method / ...
+      "answerable": true
+    }
+Legacy questions with only "relevant_pages" still work (page-level).
+Unanswerable questions are skipped for retrieval metrics.
+"""
+
+import argparse
+import json
+import os
+from collections import defaultdict
+
+from app.evaluation.metrics import (
+    aggregate, bootstrap_ci, markdown_table, mean, score_question
+)
+from app.evaluation.passage_match import covered_evidence
+
+MAX_K = 10
+STRATEGIES = ("faiss", "bm25", "hybrid")
+
+
+def load_dataset(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def covered_sets(docs, item, threshold):
+    """Per-rank sets of covered evidence indices (or relevant pages)."""
+    evidence = item.get("evidence")
+    if evidence:
+        return [covered_evidence(d.page_content, evidence, threshold)
+                for d in docs], len(evidence)
+    pages = list(item.get("relevant_pages", []))  # legacy, page-level
+    return [
+        {pages.index(d.metadata.get("page"))}
+        if d.metadata.get("page") in pages else set()
+        for d in docs
+    ], len(pages)
+
+
+def get_vector_store(paper_path, cache_dir, use_visuals, embeddings):
+    """Build (or load from cache) the FAISS index for one paper."""
+    from app.pipeline import build_index
+    from app.retrieval.faiss_store import (
+        load_faiss_store, save_faiss_store
+    )
+
+    stem = os.path.splitext(os.path.basename(paper_path))[0]
+    variant = "mm" if use_visuals else "text"
+    path = os.path.join(cache_dir, f"{stem}_{variant}")
+
+    store = load_faiss_store(path, embeddings)
+    if store is None:
+        store = build_index(
+            paper_path, embeddings=embeddings, use_visuals=use_visuals
+        )
+        save_faiss_store(store, path)
+    return store
+
+
+def make_retrievers(store, k=MAX_K):
+    from app.retrieval.bm25 import create_bm25_retriever
+    from app.retrieval.hybrid import create_hybrid_retriever
+
+    bm25 = create_bm25_retriever(store, k=k)
+    return {
+        "faiss": store.as_retriever(search_kwargs={"k": k}),
+        "bm25": bm25,
+        "hybrid": create_hybrid_retriever(store, bm25, k=k),
+    }
+
+
+def evaluate(dataset, papers_dir, cache_dir, use_visuals, ks, threshold):
+    from app.retrieval.embeddings import create_embedding_model
+
+    embeddings = create_embedding_model()
+    by_paper = defaultdict(list)
+    for item in dataset:
+        if item.get("answerable", True) and (
+            item.get("evidence") or item.get("relevant_pages")
+        ):
+            by_paper[item.get("paper", "")].append(item)
+
+    per_strategy = {s: [] for s in STRATEGIES}   # question score dicts
+    detail = []
+
+    for paper, items in by_paper.items():
+        path = os.path.join(papers_dir, paper)
+        print(f"\n== {paper}: {len(items)} questions")
+        store = get_vector_store(path, cache_dir, use_visuals, embeddings)
+        retrievers = make_retrievers(store)
+
+        for item in items:
+            row = {"id": item["id"], "paper": paper,
+                   "type": item.get("question_type", "unknown")}
+            for name, retriever in retrievers.items():
+                docs = retriever.invoke(item["question"])[:MAX_K]
+                covered, n_ev = covered_sets(docs, item, threshold)
+                sc = score_question(covered, n_ev, ks)
+                sc["type"] = row["type"]
+                per_strategy[name].append(sc)
+                row[name] = {"first_rank": sc["first_rank"],
+                             "rr": sc["rr"]}
+            detail.append(row)
+
+    return per_strategy, detail
+
+
+def by_type_table(per_strategy, ks):
+    kk = ks[0] if 1 not in ks else 1
+    lines = ["| Question type | n | " +
+             " | ".join(f"{s} Hit@{kk}" for s in STRATEGIES) + " |",
+             "|---|---|" + "---|" * len(STRATEGIES)]
+    types = sorted({q["type"] for q in per_strategy["hybrid"]})
+    for t in types:
+        cells = []
+        n = 0
+        for s in STRATEGIES:
+            qs = [q for q in per_strategy[s] if q["type"] == t]
+            n = len(qs)
+            cells.append(f"{mean(q['hit'][kk] for q in qs)*100:.0f}%")
+        lines.append(f"| {t} | {n} | " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dataset", default="eval/dataset.json")
+    ap.add_argument("--papers-dir", default="data/papers")
+    ap.add_argument("--cache-dir", default="vectorstore/eval")
+    ap.add_argument("--no-visuals", action="store_true",
+                    help="Text-only ingestion (ablation: no Gemini)")
+    ap.add_argument("--ks", type=int, nargs="+", default=[1, 3, 5])
+    ap.add_argument("--threshold", type=float, default=0.7)
+    ap.add_argument("--out", default="eval/results")
+    args = ap.parse_args()
+
+    from dotenv import load_dotenv
+    load_dotenv()
+
+    dataset = load_dataset(args.dataset)
+    per_strategy, detail = evaluate(
+        dataset, args.papers_dir, args.cache_dir,
+        not args.no_visuals, args.ks, args.threshold
+    )
+
+    metric_names = [f"Hit@{k}" for k in args.ks] + ["MRR"]
+    agg = {s: aggregate(q, args.ks) for s, q in per_strategy.items()}
+    n_q = len(per_strategy["hybrid"])
+    n_papers = len({d["paper"] for d in detail})
+    mode = "text-only" if args.no_visuals else "text + visuals"
+
+    report = [
+        f"# Retrieval evaluation ({mode})",
+        f"{n_q} answerable questions, {n_papers} paper(s). "
+        "Passage-level relevance. Values are mean (95% bootstrap CI).",
+        "", markdown_table(agg, metric_names), "",
+        "## By question type", "", by_type_table(per_strategy, args.ks),
+    ]
+    text = "\n".join(report)
+    print("\n" + text)
+
+    os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
+    tag = "text" if args.no_visuals else "mm"
+    with open(f"{args.out}_{tag}.md", "w", encoding="utf-8") as f:
+        f.write(text + "\n")
+    with open(f"{args.out}_{tag}.json", "w", encoding="utf-8") as f:
+        json.dump(detail, f, indent=2)
+
+
+if __name__ == "__main__":
+    main()

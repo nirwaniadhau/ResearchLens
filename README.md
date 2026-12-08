@@ -164,13 +164,30 @@ When a user asks a question:
 
 ResearchLens includes an evaluation dataset to compare the performance of different retrieval strategies.
 
-The following results were recorded on 29 answerable evaluation queries written for a **single 10-page paper** (`data/sample_paper_dlp.pdf`). Relevance is judged at **page level**, so these numbers are indicative, not a general benchmark. A larger multi-paper, passage-level evaluation is planned.
+The following results were recorded on 29 answerable evaluation queries written for a **single 10-page paper** (`data/papers/sample_paper_dlp.pdf`). Relevance is judged at **page level**, so these numbers are indicative, not a general benchmark. A larger multi-paper, passage-level evaluation is planned.
 
 | Retrieval Strategy   |  Recall\@1 | Recall\@3 |
 | -------------------- | ---------: | --------: |
 | FAISS                |     62.07% |    93.10% |
 | BM25                 |     58.62% |    89.66% |
 | **Hybrid Retrieval** | **79.31%** |  **100%** |
+
+### Running the evaluation
+
+Relevance is judged at **passage level**: each question stores a verbatim `evidence` quote, and a retrieved chunk counts only if it contains that quote (robust to chunk-size changes).
+
+```
+# 1. Draft questions for a new paper, then review/edit them by hand
+python -m app.evaluation.generate_questions --paper data/papers/<paper>.pdf --n 12 --out eval/draft_<paper>.json
+
+# 2. Merge reviewed questions into eval/dataset.json, then run
+python -m app.evaluation.run_eval --dataset eval/dataset.json --papers-dir data/papers
+
+# Ablation without visual analysis (no Gemini needed)
+python -m app.evaluation.run_eval --no-visuals
+```
+
+Output: Hit@K, MRR with 95% bootstrap confidence intervals per strategy (FAISS / BM25 / hybrid), plus a breakdown by question type, saved to `eval/results_*.md`. Run unit tests with `pytest`.
 
 ### Key Observations
 
@@ -202,16 +219,22 @@ ResearchLens/
 │   ├── generation/
 │   │   └── llm.py               # prompt building + Groq call
 │   ├── evaluation/
-│   │   ├── retrieval_eval.py    # Recall@K
+│   │   ├── run_eval.py          # multi-paper retrieval evaluation
+│   │   ├── metrics.py           # Hit@K, Recall@K, MRR, bootstrap CI
+│   │   ├── passage_match.py     # passage-level relevance
+│   │   ├── generate_questions.py# LLM-drafted questions for review
+│   │   ├── retrieval_eval.py    # legacy page-level Recall@K
 │   │   └── answer_eval.py       # lexical overlap + LLM judge
 │   ├── pipeline.py              # ingestion -> retriever (shared)
 │   └── main.py                  # optional FastAPI service
 │
 ├── data/
-│   └── sample_paper_dlp.pdf     # paper used for the evaluation set
+│   └── papers/                  # PDFs used by the evaluation set
 ├── .streamlit/config.toml
 ├── .devcontainer/
-├── evaluation_dataset.json
+├── eval/
+│   └── dataset.json             # evaluation questions
+├── tests/                       # unit tests (pytest)
 ├── main.py                      # command-line interface
 ├── streamlit_app.py             # web UI
 ├── requirements.txt
@@ -294,9 +317,9 @@ streamlit run streamlit_app.py
 **Command line** (ingests the PDF once, saves the index, then chats):
 
 ```
-python main.py data/sample_paper_dlp.pdf
-python main.py data/sample_paper_dlp.pdf --rebuild      # force re-ingestion
-python main.py data/sample_paper_dlp.pdf --index-only   # build index, no chat
+python main.py data/papers/sample_paper_dlp.pdf
+python main.py data/papers/sample_paper_dlp.pdf --rebuild      # force re-ingestion
+python main.py data/papers/sample_paper_dlp.pdf --index-only   # build index, no chat
 ```
 
 **REST API** (needs an index from the CLI step above):

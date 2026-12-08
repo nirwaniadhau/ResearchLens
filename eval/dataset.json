@@ -1,16 +1,18 @@
 [
   {
-    "id": 1,
+    "id": "dlp-01",
     "question": "What is the main goal of the proposed Image-Based Data Loss Prevention framework?",
     "ground_truth": "To detect both visible sensitive-information leakage and hidden data theft through steganography in unstructured digital images.",
     "relevant_pages": [
       1,
       2
     ],
-    "question_type": "conceptual"
+    "question_type": "conceptual",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 2,
+    "id": "dlp-02",
     "question": "What validation accuracy did the EfficientNetV2-S steganalysis model achieve?",
     "ground_truth": "78.40% validation accuracy on the five-class steganalysis task.",
     "relevant_pages": [
@@ -18,10 +20,12 @@
       8,
       10
     ],
-    "question_type": "numerical"
+    "question_type": "numerical",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 3,
+    "id": "dlp-03",
     "question": "Which five classes are used in the steganalysis classification task?",
     "ground_truth": "Clean, LSB, PVD, DCT, and FFT.",
     "relevant_pages": [
@@ -29,253 +33,309 @@
       6,
       8
     ],
-    "question_type": "factual"
+    "question_type": "factual",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 4,
+    "id": "dlp-04",
     "question": "What OCR engine is used in the proposed framework?",
     "ground_truth": "Tesseract OCR via pytesseract.",
     "relevant_pages": [
       5
     ],
-    "question_type": "factual"
+    "question_type": "factual",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 5,
+    "id": "dlp-05",
     "question": "Which deep learning architecture is used for steganalysis?",
     "ground_truth": "EfficientNetV2-S with ImageNet-pretrained weights.",
     "relevant_pages": [
       1,
       6
     ],
-    "question_type": "factual"
+    "question_type": "factual",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 6,
+    "id": "dlp-06",
     "question": "Which steganographic techniques are explicitly supported?",
     "ground_truth": "LSB, PVD, DCT, and FFT.",
     "relevant_pages": [
       2,
       4
     ],
-    "question_type": "factual"
+    "question_type": "factual",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 7,
+    "id": "dlp-07",
     "question": "What statistical test provides supplementary evidence for LSB-based concealment?",
     "ground_truth": "A chi-square statistical test.",
     "relevant_pages": [
       6,
       8
     ],
-    "question_type": "factual"
+    "question_type": "factual",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 8,
+    "id": "dlp-08",
     "question": "What three components are combined in the unified confidence score?",
     "ground_truth": "Regex score, NLP score, and OCR score.",
     "relevant_pages": [
       6
     ],
-    "question_type": "conceptual"
+    "question_type": "conceptual",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 9,
+    "id": "dlp-09",
     "question": "What is the formula for the unified confidence score?",
     "ground_truth": "unified_score = 0.50 × regex_score + 0.35 × nlp_score + 0.15 × ocr_score.",
     "relevant_pages": [
       6
     ],
-    "question_type": "numerical"
+    "question_type": "numerical",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 10,
+    "id": "dlp-10",
     "question": "What risk category is assigned to a unified score of 0.85 or higher?",
     "ground_truth": "CRITICAL.",
     "relevant_pages": [
       6
     ],
-    "question_type": "numerical"
+    "question_type": "numerical",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 11,
+    "id": "dlp-11",
     "question": "What risk category is assigned when the score is below 0.30?",
     "ground_truth": "REVIEW.",
     "relevant_pages": [
       6
     ],
-    "question_type": "numerical"
+    "question_type": "numerical",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 12,
+    "id": "dlp-12",
     "question": "How many sensitive-information categories does the implemented DLP detector support?",
     "ground_truth": "Fourteen categories.",
     "relevant_pages": [
       5
     ],
-    "question_type": "numerical"
+    "question_type": "numerical",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 13,
+    "id": "dlp-13",
     "question": "What Tesseract confidence threshold is used to discard low-confidence words?",
     "ground_truth": "Words below a confidence score of 60 on a 0–100 scale are discarded.",
     "relevant_pages": [
       5
     ],
-    "question_type": "numerical"
+    "question_type": "numerical",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 14,
+    "id": "dlp-14",
     "question": "What image size is used as the model input for steganalysis?",
     "ground_truth": "256 × 256 RGB.",
     "relevant_pages": [
       6,
       8
     ],
-    "question_type": "numerical"
+    "question_type": "numerical",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 15,
+    "id": "dlp-15",
     "question": "What F1 score did the Clean class achieve?",
     "ground_truth": "0.985.",
     "relevant_pages": [
       9
     ],
-    "question_type": "numerical"
+    "question_type": "numerical",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 16,
+    "id": "dlp-16",
     "question": "What F1 score did the DCT class achieve?",
     "ground_truth": "0.435.",
     "relevant_pages": [
       9
     ],
-    "question_type": "numerical"
+    "question_type": "numerical",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 17,
+    "id": "dlp-17",
     "question": "What F1 score did the PVD class achieve?",
     "ground_truth": "0.557.",
     "relevant_pages": [
       9
     ],
-    "question_type": "numerical"
+    "question_type": "numerical",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 18,
+    "id": "dlp-18",
     "question": "Which steganalysis classes had the highest reported F1 scores?",
     "ground_truth": "Clean (0.985), LSB (0.866), and FFT (0.862).",
     "relevant_pages": [
       9
     ],
-    "question_type": "comparative"
+    "question_type": "comparative",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 19,
+    "id": "dlp-19",
     "question": "Which steganalysis classes had comparatively lower F1 scores?",
     "ground_truth": "PVD (0.557) and DCT (0.435).",
     "relevant_pages": [
       9
     ],
-    "question_type": "comparative"
+    "question_type": "comparative",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 20,
+    "id": "dlp-20",
     "question": "What was the average confidence across the five visible-information evaluation categories?",
     "ground_truth": "0.782.",
     "relevant_pages": [
       7
     ],
-    "question_type": "numerical"
+    "question_type": "numerical",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 21,
+    "id": "dlp-21",
     "question": "Which visible-information category had the highest reported confidence?",
     "ground_truth": "Driving license, with 0.90 confidence.",
     "relevant_pages": [
       7
     ],
-    "question_type": "factual"
+    "question_type": "factual",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 22,
+    "id": "dlp-22",
     "question": "How many of the five reported evaluation cases were classified as Critical risk?",
     "ground_truth": "Four cases.",
     "relevant_pages": [
       8
     ],
-    "question_type": "numerical"
+    "question_type": "numerical",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 23,
+    "id": "dlp-23",
     "question": "What percentage of the reported evaluation cases were Critical risk?",
     "ground_truth": "80%.",
     "relevant_pages": [
       8
     ],
-    "question_type": "numerical"
+    "question_type": "numerical",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 24,
+    "id": "dlp-24",
     "question": "Which image category had the largest number of reported sensitive findings?",
     "ground_truth": "Internal system screenshot, with 10 findings.",
     "relevant_pages": [
       8
     ],
-    "question_type": "factual"
+    "question_type": "factual",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 25,
+    "id": "dlp-25",
     "question": "How does the proposed framework differ from an OCR/NLP-oriented pipeline regarding hidden-information detection?",
     "ground_truth": "The proposed framework supports hidden-information detection and LSB/PVD/DCT/FFT classification plus LSB statistical analysis; the OCR/NLP-oriented pipeline does not.",
     "relevant_pages": [
       9
     ],
-    "question_type": "comparative"
+    "question_type": "comparative",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 26,
+    "id": "dlp-26",
     "question": "What happens when sensitive regions are detected and redaction is selected?",
     "ground_truth": "The detected regions are obscured to produce a privacy-preserving image, using OCR word-level bounding boxes for localization.",
     "relevant_pages": [
       6,
       9
     ],
-    "question_type": "conceptual"
+    "question_type": "conceptual",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 27,
+    "id": "dlp-27",
     "question": "What encryption mechanism is used by default for the generated report?",
     "ground_truth": "Fernet symmetric encryption, described as AES-128-CBC with HMAC-SHA256 authentication.",
     "relevant_pages": [
       6
     ],
-    "question_type": "factual"
+    "question_type": "factual",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 28,
+    "id": "dlp-28",
     "question": "What two major evaluation limitations does the paper acknowledge?",
     "ground_truth": "The visible-information experiment uses a small sample, and a stronger evaluation would require ground-truth annotated data, class-wise precision/recall/F1, confusion matrices, and controlled baseline comparisons.",
     "relevant_pages": [
       10
     ],
-    "question_type": "conceptual"
+    "question_type": "conceptual",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 29,
+    "id": "dlp-29",
     "question": "What future work is identified for improving steganalysis?",
     "ground_truth": "Improving detection accuracy for adaptive embedding methods, particularly PVD and DCT.",
     "relevant_pages": [
       9,
       10
     ],
-    "question_type": "future-work"
+    "question_type": "future-work",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": true
   },
   {
-    "id": 30,
+    "id": "dlp-30",
     "question": "What was the total development cost of the proposed DLP framework?",
     "ground_truth": "The paper does not report a development cost.",
     "relevant_pages": [],
-    "question_type": "unanswerable"
+    "question_type": "unanswerable",
+    "paper": "sample_paper_dlp.pdf",
+    "answerable": false
   }
 ]

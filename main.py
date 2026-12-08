@@ -2,9 +2,9 @@
 ResearchLens command-line interface.
 
 Usage:
-    python main.py data/sample_paper_dlp.pdf            # ingest (if needed) and chat
-    python main.py data/sample_paper_dlp.pdf --rebuild  # force re-ingestion
-    python main.py --index-only data/sample_paper_dlp.pdf  # build index, no chat
+    python main.py data/papers/sample_paper_dlp.pdf            # ingest (if needed) and chat
+    python main.py data/papers/sample_paper_dlp.pdf --rebuild  # force re-ingestion
+    python main.py --index-only data/papers/sample_paper_dlp.pdf  # build index, no chat
 
 The FAISS index is saved to FAISS_PATH so the FastAPI service
 (app/main.py) can load it without re-ingesting.

@@ -24,7 +24,7 @@ from app.retrieval.hybrid import (
 )
 
 
-def build_index(pdf_path, embeddings=None):
+def build_index(pdf_path, embeddings=None, use_visuals=True):
     """
     Ingest a PDF and return the FAISS vector store.
     This is the single implementation of the ingestion
@@ -74,9 +74,12 @@ def build_index(pdf_path, embeddings=None):
     # 3. CREATE GEMINI CLIENT
     # ========================================================
 
-    gemini_client = create_gemini_client()
+    gemini_client = (
+        create_gemini_client() if use_visuals else None
+    )
 
-    print("✓ Gemini client initialized")
+    print("✓ Gemini client initialized" if use_visuals
+          else "Visual analysis disabled (text-only)")
 
     # ========================================================
     # 4. PROCESS VISUAL INFORMATION
@@ -127,7 +130,7 @@ def build_index(pdf_path, embeddings=None):
 
         drawings = page.get_drawings()
 
-        has_visuals = (
+        has_visuals = use_visuals and (
             len(images) > 0
             or len(drawings) > 0
         )
