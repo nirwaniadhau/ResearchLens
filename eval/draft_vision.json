@@ -1,0 +1,146 @@
+[
+  {
+    "id": "transformers-for-image-recognition-01",
+    "paper": "transformers-for-image-recognition.pdf",
+    "question": "What limitation of the implementation prevented extensive large‑scale experiments?",
+    "ground_truth": "It is very slow on TPUs",
+    "evidence": [
+      "In our experiments, we reproduced the scores reported in (Wang et al., 2020b) in terms of accuracy, however, our implementation, similar to the open-source implementation, is very slow on TPUs."
+    ],
+    "question_type": "conceptual",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "transformers-for-image-recognition-02",
+    "paper": "transformers-for-image-recognition.pdf",
+    "question": "What is the largest number shown in the table?",
+    "ground_truth": "128",
+    "evidence": [
+      "<td>121</td>\n      <td>122</td>\n      <td>123</td>\n      <td>124</td>\n      <td>125</td>\n      <td>126</td>\n      <td>127</td>\n      <td>128</td>"
+    ],
+    "question_type": "numerical",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "transformers-for-image-recognition-03",
+    "paper": "transformers-for-image-recognition.pdf",
+    "question": "How is a standard Transformer adapted for image classification in the described experiment?",
+    "ground_truth": "By splitting the image into patches and feeding their linear embeddings as a token sequence to the Transformer.",
+    "evidence": [
+      "To do so, we split an image into patches and provide the sequence of linear embeddings of these patches as an input to a Transformer."
+    ],
+    "question_type": "method",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "transformers-for-image-recognition-04",
+    "paper": "transformers-for-image-recognition.pdf",
+    "question": "Are there more input patch columns than input patch rows in the table?",
+    "ground_truth": "Yes",
+    "evidence": [
+      "<th colspan=\"7\">Input patch column</th>"
+    ],
+    "question_type": "comparison",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "transformers-for-image-recognition-05",
+    "paper": "transformers-for-image-recognition.pdf",
+    "question": "Who are the authors of the paper titled \"Weight standardization\"?",
+    "ground_truth": "Siyuan Qiao, Huiyu Wang, Chenxi Liu, Wei Shen, and Alan Yuille",
+    "evidence": [
+      "Siyuan Qiao, Huiyu Wang, Chenxi Liu, Wei Shen, and Alan Yuille. Weight standardization. *arXiv preprint arXiv:1903.10520*, 2019."
+    ],
+    "question_type": "conceptual",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "transformers-for-image-recognition-06",
+    "paper": "transformers-for-image-recognition.pdf",
+    "question": "After how many pretraining steps did the authors observe diminishing returns on downstream performance?",
+    "ground_truth": "100k",
+    "evidence": [
+      "we observed diminishing returns on downstream performance after 100k pretraining steps"
+    ],
+    "question_type": "numerical",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "transformers-for-image-recognition-07",
+    "paper": "transformers-for-image-recognition.pdf",
+    "question": "What modification do the authors apply to achieve a 4× longer sequence length for the ViT model?",
+    "ground_truth": "They remove stage 4, add the same number of layers to stage 3, and use the output of this extended stage 3.",
+    "evidence": [
+      "remove stage 4, place the same number of layers in stage 3 (keeping the total number of layers), and take the output of this extended stage 3."
+    ],
+    "question_type": "method",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "transformers-for-image-recognition-08",
+    "paper": "transformers-for-image-recognition.pdf",
+    "question": "Which model outperforms BiT-R152x4 on the Natural and Structured task groups?",
+    "ground_truth": "ViT-H/14",
+    "evidence": [
+      "ViT-H/14 outperforms BiT-R152x4, and other methods, on the *Natural* and *Structured* tasks."
+    ],
+    "question_type": "comparison",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "transformers-for-image-recognition-09",
+    "paper": "transformers-for-image-recognition.pdf",
+    "question": "Which model outperforms BiT-L on all tasks while using substantially less computational resources to train?",
+    "ground_truth": "ViT-L/16",
+    "evidence": [
+      "The smaller ViT-L/16 model pre-trained on JFT-300M outperforms BiT-L (which is pre-trained on the same dataset) on all tasks, while requiring substantially less computational resources to train."
+    ],
+    "question_type": "conceptual",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "transformers-for-image-recognition-10",
+    "paper": "transformers-for-image-recognition.pdf",
+    "question": "What is the value in the tenth column for ViT-L/16 (I21k)?",
+    "ground_truth": "85.2",
+    "evidence": [
+      "ViT-L/16 (I21k)</td><td>90.8</td><td>84.1</td><td>74.1</td><td>99.3</td><td>92.7</td><td>61.0</td><td>80.9</td><td>82.5</td><td>95.6</td><td>85.2</td>"
+    ],
+    "question_type": "numerical",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "transformers-for-image-recognition-11",
+    "paper": "transformers-for-image-recognition.pdf",
+    "question": "What optimizer is used for fine-tuning all models?",
+    "ground_truth": "SGD with momentum",
+    "evidence": [
+      "For fine-tuning we use SGD with momentum, batch size 512, for all models, see Appendix B.1.1."
+    ],
+    "question_type": "method",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "transformers-for-image-recognition-12",
+    "paper": "transformers-for-image-recognition.pdf",
+    "question": "Which model achieves higher accuracy on CIFAR-10, ViT-B/16 or ViT-L/32?",
+    "ground_truth": "ViT-B/16",
+    "evidence": [
+      "<tr>\n      <td></td>\n      <td>CIFAR-10</td>\n      <td>98.13</td>\n      <td>97.77</td>\n      <td>97.86</td>\n      <td>97.94</td>\n      <td>-</td>\n    </tr>"
+    ],
+    "question_type": "comparison",
+    "answerable": true,
+    "reviewed": false
+  }
+]

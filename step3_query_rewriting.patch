@@ -1,0 +1,753 @@
+From 5b304644346f0c30ee63db7aaefde3b74f672911 Mon Sep 17 00:00:00 2001
+From: step3 <s@l>
+Date: Tue, 8 Dec 2026 04:08:41 +0000
+Subject: [PATCH] Rewrite follow-ups into standalone retrieval queries; add
+ follow-up benchmark; fix passage matching of sentence-final punctuation
+
+---
+ README.md                        |  17 ++-
+ app/evaluation/followup_eval.py  | 145 +++++++++++++++++++++++
+ app/evaluation/passage_match.py  |   4 +-
+ app/generation/llm.py            |  40 +++----
+ app/generation/query_rewriter.py | 103 +++++++++++++++++
+ eval/followups.json              | 191 +++++++++++++++++++++++++++++++
+ tests/test_eval_metrics.py       |  11 ++
+ tests/test_followup_eval.py      |  34 ++++++
+ tests/test_query_rewriter.py     |  61 ++++++++++
+ 9 files changed, 579 insertions(+), 27 deletions(-)
+ create mode 100644 app/evaluation/followup_eval.py
+ create mode 100644 app/generation/query_rewriter.py
+ create mode 100644 eval/followups.json
+ create mode 100644 tests/test_followup_eval.py
+ create mode 100644 tests/test_query_rewriter.py
+
+diff --git a/README.md b/README.md
+index 66bafc2..6db8456 100644
+--- a/README.md
++++ b/README.md
+@@ -134,7 +134,7 @@ When a user asks a question:
+ 
+ ### 4. Answer Generation
+ 
+-1. The user's question and recent conversation history are considered.
++1. Follow-up questions are rewritten into a standalone retrieval query (e.g. "What are the weights?" becomes "What are the weights in the unified confidence score?"); the original question and recent history are still given to the LLM when answering.
+ 2. Retrieved document chunks are formatted into the prompt.
+ 3. Groq generates a response using the provided research-paper context.
+ 4. The answer includes relevant page references.
+@@ -187,6 +187,16 @@ python -m app.evaluation.run_eval --dataset eval/dataset.json --papers-dir data/
+ python -m app.evaluation.run_eval --no-visuals
+ ```
+ 
++### Conversational follow-ups
++
++`eval/followups.json` holds multi-turn cases (ambiguous follow-ups and topic switches). Compare how the retrieval query is built:
++
++```
++python -m app.evaluation.followup_eval
++```
++
++It reports `question_only` vs `concat_history` (the earlier behaviour) vs `rewritten`, and saves the rewrites so runs are reproducible.
++
+ Output: Hit@K, MRR with 95% bootstrap confidence intervals per strategy (FAISS / BM25 / hybrid), plus a breakdown by question type, saved to `eval/results_*.md`. Run unit tests with `pytest`.
+ 
+ ### Key Observations
+@@ -217,12 +227,14 @@ ResearchLens/
+ │   │   ├── bm25.py              # keyword index
+ │   │   └── hybrid.py            # EnsembleRetriever
+ │   ├── generation/
++│   │   ├── query_rewriter.py    # follow-up -> standalone query
+ │   │   └── llm.py               # prompt building + Groq call
+ │   ├── evaluation/
+ │   │   ├── run_eval.py          # multi-paper retrieval evaluation
+ │   │   ├── metrics.py           # Hit@K, Recall@K, MRR, bootstrap CI
+ │   │   ├── passage_match.py     # passage-level relevance
+ │   │   ├── generate_questions.py# LLM-drafted questions for review
++│   │   ├── followup_eval.py     # follow-up query strategies benchmark
+ │   │   ├── retrieval_eval.py    # legacy page-level Recall@K
+ │   │   └── answer_eval.py       # lexical overlap + LLM judge
+ │   ├── pipeline.py              # ingestion -> retriever (shared)
+@@ -233,7 +245,8 @@ ResearchLens/
+ ├── .streamlit/config.toml
+ ├── .devcontainer/
+ ├── eval/
+-│   └── dataset.json             # evaluation questions
++│   ├── dataset.json             # single-turn evaluation questions
++│   └── followups.json           # multi-turn follow-up cases
+ ├── tests/                       # unit tests (pytest)
+ ├── main.py                      # command-line interface
+ ├── streamlit_app.py             # web UI
+diff --git a/app/evaluation/followup_eval.py b/app/evaluation/followup_eval.py
+new file mode 100644
+index 0000000..53418e7
+--- /dev/null
++++ b/app/evaluation/followup_eval.py
+@@ -0,0 +1,145 @@
++"""
++Compare how follow-up questions are turned into retrieval queries.
++
++    python -m app.evaluation.followup_eval \
++        --dataset eval/followups.json --papers-dir data/papers
++
++Strategies:
++  question_only   the follow-up as typed ("What are the weights?")
++  concat_history  old behaviour: last 6 messages + question
++  rewritten       LLM rewrites it into a standalone question
++
++Rewrites are cached in eval/rewrite_cache.json so repeat runs are free
++and reproducible.
++"""
++
++import argparse
++import hashlib
++import json
++import os
++from collections import defaultdict
++
++from app.evaluation.metrics import aggregate, markdown_table, mean, score_question
++from app.evaluation.passage_match import covered_evidence
++from app.generation.query_rewriter import (
++    REWRITE_MODEL, build_concat_query, condense_question
++)
++
++STRATEGIES = ("question_only", "concat_history", "rewritten")
++MAX_K = 10
++
++
++def cache_key(item, model):
++    raw = json.dumps([item["history"], item["question"], model],
++                     sort_keys=True)
++    return hashlib.sha1(raw.encode()).hexdigest()
++
++
++def build_queries(item, groq_client, cache, model):
++    key = cache_key(item, model)
++    if key not in cache:
++        cache[key] = condense_question(
++            item["question"], item["history"], groq_client, model=model
++        )
++    return {
++        "question_only": item["question"],
++        "concat_history": build_concat_query(item["question"], item["history"]),
++        "rewritten": cache[key],
++    }
++
++
++def run(dataset, retrievers_by_paper, groq_client, cache, model, ks, threshold):
++    per_strategy = {s: [] for s in STRATEGIES}
++    detail = []
++    for item in dataset:
++        retriever = retrievers_by_paper[item["paper"]]
++        queries = build_queries(item, groq_client, cache, model)
++        row = {"id": item["id"], "kind": item.get("followup_kind", "follow_up"),
++               "question": item["question"], "rewritten": queries["rewritten"],
++               "first_rank": {}}
++        for name in STRATEGIES:
++            docs = retriever.invoke(queries[name])[:MAX_K]
++            covered = [covered_evidence(d.page_content, item["evidence"], threshold)
++                       for d in docs]
++            sc = score_question(covered, len(item["evidence"]), ks)
++            sc["kind"] = row["kind"]
++            per_strategy[name].append(sc)
++            row["first_rank"][name] = sc["first_rank"]
++        detail.append(row)
++    return per_strategy, detail
++
++
++def by_kind_table(per_strategy, ks):
++    k = 1 if 1 in ks else ks[0]
++    lines = [f"| Case type | n | " + " | ".join(f"{s} Hit@{k}" for s in STRATEGIES) + " |",
++             "|---|---|" + "---|" * len(STRATEGIES)]
++    for kind in sorted({q["kind"] for q in per_strategy[STRATEGIES[0]]}):
++        cells, n = [], 0
++        for s in STRATEGIES:
++            qs = [q for q in per_strategy[s] if q["kind"] == kind]
++            n = len(qs)
++            cells.append(f"{mean(q['hit'][k] for q in qs) * 100:.0f}%")
++        lines.append(f"| {kind} | {n} | " + " | ".join(cells) + " |")
++    return "\n".join(lines)
++
++
++def main():
++    ap = argparse.ArgumentParser()
++    ap.add_argument("--dataset", default="eval/followups.json")
++    ap.add_argument("--papers-dir", default="data/papers")
++    ap.add_argument("--cache-dir", default="vectorstore/eval")
++    ap.add_argument("--rewrite-cache", default="eval/rewrite_cache.json")
++    ap.add_argument("--model", default=REWRITE_MODEL)
++    ap.add_argument("--retriever", default="hybrid",
++                    choices=["faiss", "bm25", "hybrid"])
++    ap.add_argument("--ks", type=int, nargs="+", default=[1, 3, 5])
++    ap.add_argument("--threshold", type=float, default=0.7)
++    ap.add_argument("--out", default="eval/followup_results")
++    args = ap.parse_args()
++
++    from dotenv import load_dotenv
++    load_dotenv()
++    from app.evaluation.run_eval import get_vector_store, make_retrievers
++    from app.generation.llm import create_groq_client
++    from app.retrieval.embeddings import create_embedding_model
++
++    with open(args.dataset, encoding="utf-8") as f:
++        dataset = json.load(f)
++    cache = {}
++    if os.path.exists(args.rewrite_cache):
++        with open(args.rewrite_cache, encoding="utf-8") as f:
++            cache = json.load(f)
++
++    embeddings = create_embedding_model()
++    retrievers = {}
++    for paper in {d["paper"] for d in dataset}:
++        store = get_vector_store(os.path.join(args.papers_dir, paper),
++                                 args.cache_dir, True, embeddings)
++        retrievers[paper] = make_retrievers(store)[args.retriever]
++
++    per_strategy, detail = run(dataset, retrievers, create_groq_client(),
++                               cache, args.model, args.ks, args.threshold)
++
++    with open(args.rewrite_cache, "w", encoding="utf-8") as f:
++        json.dump(cache, f, indent=2, ensure_ascii=False)
++
++    names = [f"Hit@{k}" for k in args.ks] + ["MRR"]
++    agg = {s: aggregate(q, args.ks) for s, q in per_strategy.items()}
++    report = [
++        f"# Follow-up retrieval ({args.retriever}, rewrite model: {args.model})",
++        f"{len(dataset)} multi-turn cases. Mean (95% bootstrap CI).", "",
++        markdown_table(agg, names), "", "## By case type", "",
++        by_kind_table(per_strategy, args.ks), "", "## Rewrites", "",
++        "| Follow-up | Rewritten query |", "|---|---|",
++        *[f"| {d['question']} | {d['rewritten']} |" for d in detail],
++    ]
++    text = "\n".join(report)
++    print("\n" + text)
++    with open(args.out + ".md", "w", encoding="utf-8") as f:
++        f.write(text + "\n")
++    with open(args.out + ".json", "w", encoding="utf-8") as f:
++        json.dump(detail, f, indent=2, ensure_ascii=False)
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/app/evaluation/passage_match.py b/app/evaluation/passage_match.py
+index c0659a2..9fc00f9 100644
+--- a/app/evaluation/passage_match.py
++++ b/app/evaluation/passage_match.py
+@@ -13,7 +13,9 @@ import re
+ def normalize(text):
+     text = text.lower()
+     text = re.sub(r"[^a-z0-9%.\s-]", " ", text)
+-    return re.sub(r"\s+", " ", text).strip()
++    # keep decimals (0.435) but drop sentence-final / dangling punctuation
++    words = [w.strip(".-") for w in text.split()]
++    return " ".join(w for w in words if w)
+ 
+ 
+ def _shingles(words, n):
+diff --git a/app/generation/llm.py b/app/generation/llm.py
+index 60fdc5a..c872cdd 100644
+--- a/app/generation/llm.py
++++ b/app/generation/llm.py
+@@ -1,6 +1,8 @@
+ import os
+ from groq import Groq
+ 
++from app.generation.query_rewriter import condense_question
++
+ 
+ def create_groq_client():
+     """
+@@ -20,7 +22,9 @@ def answer_question(
+     question,
+     hybrid_retriever,
+     groq_client,
+-    chat_history=None
++    chat_history=None,
++    rewrite_query=True,
++    return_query=False
+ ):
+     """
+     Answer a question using conversational RAG.
+@@ -34,31 +38,16 @@ def answer_question(
+         chat_history = []
+ 
+     # ========================================================
+-    # BUILD CONTEXTUAL RETRIEVAL QUERY
++    # BUILD STANDALONE RETRIEVAL QUERY
+     # ========================================================
++    # Follow-ups like "What are the weights?" are rewritten into a
++    # self-contained question for retrieval. The original question
++    # and chat history are still used for answer generation below.
+ 
+-    retrieval_query = question
+-
+-    if chat_history:
+-
+-        recent_history = chat_history[-6:]
+-
+-        history_text = "\n".join(
+-            [
+-                f"{message['role']}: {message['content']}"
+-                for message in recent_history
+-            ]
+-        )
+-
+-        retrieval_query = f"""
+-Previous conversation:
+-
+-{history_text}
+-
+-Current question:
+-
+-{question}
+-"""
++    retrieval_query = (
++        condense_question(question, chat_history, groq_client)
++        if rewrite_query else question
++    )
+ 
+     # ========================================================
+     # RETRIEVE DOCUMENTS
+@@ -161,4 +150,7 @@ Provide a clear and concise answer.
+ 
+     answer = response.choices[0].message.content
+ 
++    if return_query:
++        return answer, retrieved_docs, retrieval_query
++
+     return answer, retrieved_docs
+\ No newline at end of file
+diff --git a/app/generation/query_rewriter.py b/app/generation/query_rewriter.py
+new file mode 100644
+index 0000000..670a717
+--- /dev/null
++++ b/app/generation/query_rewriter.py
+@@ -0,0 +1,103 @@
++"""
++Turn a conversational follow-up into a standalone search query.
++
++"What are the weights?" retrieves nothing useful on its own. Pasting the
++whole chat history into the query (the old behaviour, kept as
++build_concat_query for benchmarking) fixes the missing context but dilutes
++the embedding and BM25 query with the assistant's earlier answers.
++Rewriting keeps just the information needed to resolve the reference.
++"""
++
++import logging
++import os
++
++logger = logging.getLogger(__name__)
++
++REWRITE_MODEL = os.getenv("REWRITE_MODEL", "openai/gpt-oss-120b")
++MAX_ASSISTANT_CHARS = 300
++MAX_REWRITE_CHARS = 400
++
++PROMPT = """Rewrite the user's LATEST question as a standalone search query \
++for a research paper.
++
++Rules:
++- Resolve pronouns and references ("it", "that", "the last two", "those \
++results") using the conversation.
++- Keep technical terms, names and numbers.
++- Do NOT answer the question.
++- If the latest question is already self-contained, or changes topic, \
++return it unchanged.
++- Output only the rewritten question, nothing else.
++
++CONVERSATION:
++{history}
++
++LATEST QUESTION:
++{question}
++
++STANDALONE QUESTION:"""
++
++
++def build_concat_query(question, chat_history, n=6):
++    """Legacy behaviour: history pasted in front of the question."""
++    if not chat_history:
++        return question
++    history_text = "\n".join(
++        f"{m['role']}: {m['content']}" for m in chat_history[-n:]
++    )
++    return (
++        f"\nPrevious conversation:\n\n{history_text}\n\n"
++        f"Current question:\n\n{question}\n"
++    )
++
++
++def _format_history(chat_history, max_turns):
++    lines = []
++    for m in chat_history[-max_turns:]:
++        content = m["content"].strip()
++        if m["role"] == "assistant" and len(content) > MAX_ASSISTANT_CHARS:
++            content = content[:MAX_ASSISTANT_CHARS].rstrip() + " ..."
++        lines.append(f"{m['role'].upper()}: {content}")
++    return "\n".join(lines)
++
++
++def _clean(text):
++    text = (text or "").strip()
++    for prefix in ("Standalone question:", "Rewritten question:"):
++        if text.lower().startswith(prefix.lower()):
++            text = text[len(prefix):].strip()
++    return text.strip().strip('"').strip("'").strip()
++
++
++def condense_question(question, chat_history, groq_client,
++                      model=None, max_turns=4):
++    """
++    Return a standalone version of `question`.
++    Falls back to the original question on any failure, so retrieval
++    never breaks because the rewrite step did.
++    """
++    if not chat_history:
++        return question  # nothing to resolve; skip the LLM call
++
++    try:
++        response = groq_client.chat.completions.create(
++            model=model or REWRITE_MODEL,
++            messages=[{
++                "role": "user",
++                "content": PROMPT.format(
++                    history=_format_history(chat_history, max_turns),
++                    question=question,
++                ),
++            }],
++            temperature=0,
++        )
++        rewritten = _clean(response.choices[0].message.content)
++    except Exception as error:  # network, quota, malformed response
++        logger.warning("Query rewrite failed, using original: %s", error)
++        return question
++
++    if not rewritten or "\n" in rewritten or len(rewritten) > MAX_REWRITE_CHARS:
++        logger.warning("Query rewrite rejected, using original")
++        return question
++
++    return rewritten
+diff --git a/eval/followups.json b/eval/followups.json
+new file mode 100644
+index 0000000..5270e7a
+--- /dev/null
++++ b/eval/followups.json
+@@ -0,0 +1,191 @@
++[
++  {
++    "id": "dlp-fu-01",
++    "paper": "sample_paper_dlp.pdf",
++    "history": [
++      {
++        "role": "user",
++        "content": "Which deep learning model does the paper use for steganalysis?"
++      },
++      {
++        "role": "assistant",
++        "content": "It uses EfficientNetV2-S with ImageNet-pretrained weights."
++      }
++    ],
++    "question": "What image size does it take as input?",
++    "evidence": [
++      "transformed via padding, center cropping/resizing to 256×256 pixels, and ImageNet-based normalization"
++    ],
++    "question_type": "numerical",
++    "followup_kind": "follow_up",
++    "answerable": true
++  },
++  {
++    "id": "dlp-fu-02",
++    "paper": "sample_paper_dlp.pdf",
++    "history": [
++      {
++        "role": "user",
++        "content": "What F1 scores did the steganalysis classes get?"
++      },
++      {
++        "role": "assistant",
++        "content": "Clean (0.985), LSB (0.866) and FFT (0.862) scored highest, while PVD (0.557) and DCT (0.435) were lower."
++      }
++    ],
++    "question": "Why were the last two so much worse?",
++    "evidence": [
++      "reflecting the subtler, more adaptive nature of these embedding techniques, which introduce smaller and less uniform distortions that are harder for the classifier to distinguish from clean images"
++    ],
++    "question_type": "conceptual",
++    "followup_kind": "follow_up",
++    "answerable": true
++  },
++  {
++    "id": "dlp-fu-03",
++    "paper": "sample_paper_dlp.pdf",
++    "history": [
++      {
++        "role": "user",
++        "content": "What OCR engine does the framework use?"
++      },
++      {
++        "role": "assistant",
++        "content": "It uses Tesseract OCR through pytesseract."
++      }
++    ],
++    "question": "Which words does it throw away?",
++    "evidence": [
++      "Words with a Tesseract confidence score below 60 (on a 0–100 scale) are discarded"
++    ],
++    "question_type": "numerical",
++    "followup_kind": "follow_up",
++    "answerable": true
++  },
++  {
++    "id": "dlp-fu-04",
++    "paper": "sample_paper_dlp.pdf",
++    "history": [
++      {
++        "role": "user",
++        "content": "How is the unified confidence score computed?"
++      },
++      {
++        "role": "assistant",
++        "content": "It is a weighted combination of the regex, NLP and OCR scores."
++      }
++    ],
++    "question": "What are the weights?",
++    "evidence": [
++      "unified_score = 0.50 × regex_score + 0.35 × nlp_score + 0.15 × ocr_score"
++    ],
++    "question_type": "numerical",
++    "followup_kind": "follow_up",
++    "answerable": true
++  },
++  {
++    "id": "dlp-fu-05",
++    "paper": "sample_paper_dlp.pdf",
++    "history": [
++      {
++        "role": "user",
++        "content": "How is the generated report protected?"
++      },
++      {
++        "role": "assistant",
++        "content": "It is encrypted by default."
++      }
++    ],
++    "question": "With what algorithm, and where is the key kept?",
++    "evidence": [
++      "this report is encrypted using Fernet symmetric encryption (AES-128-CBC with HMAC-SHA256 authentication) from the Python cryptography library, with the key generated on first run and stored separately from the report"
++    ],
++    "question_type": "method",
++    "followup_kind": "follow_up",
++    "answerable": true
++  },
++  {
++    "id": "dlp-fu-06",
++    "paper": "sample_paper_dlp.pdf",
++    "history": [
++      {
++        "role": "user",
++        "content": "How does the paper detect LSB hidden data?"
++      },
++      {
++        "role": "assistant",
++        "content": "Mainly through the EfficientNet classifier, with an additional statistical check."
++      }
++    ],
++    "question": "Which test is that?",
++    "evidence": [
++      "chi-square statistical analysis provides supplementary evidence for LSB-based concealment"
++    ],
++    "question_type": "method",
++    "followup_kind": "follow_up",
++    "answerable": true
++  },
++  {
++    "id": "dlp-fu-07",
++    "paper": "sample_paper_dlp.pdf",
++    "history": [
++      {
++        "role": "user",
++        "content": "What does the paper say about its visible-information experiment?"
++      },
++      {
++        "role": "assistant",
++        "content": "It was run on a small sample of representative image categories."
++      }
++    ],
++    "question": "Can those results be generalised?",
++    "evidence": [
++      "the results (in terms of the confidence and risk percentages) are not to be taken as representative of the performance of the general population"
++    ],
++    "question_type": "conceptual",
++    "followup_kind": "follow_up",
++    "answerable": true
++  },
++  {
++    "id": "dlp-fu-08",
++    "paper": "sample_paper_dlp.pdf",
++    "history": [
++      {
++        "role": "user",
++        "content": "What OCR engine does the framework use?"
++      },
++      {
++        "role": "assistant",
++        "content": "It uses Tesseract OCR through pytesseract."
++      }
++    ],
++    "question": "What accuracy did the five-class steganalysis task reach?",
++    "evidence": [
++      "The accuracy of the five-class steganalysis task is reported to be 78.40%"
++    ],
++    "question_type": "numerical",
++    "followup_kind": "topic_switch",
++    "answerable": true
++  },
++  {
++    "id": "dlp-fu-09",
++    "paper": "sample_paper_dlp.pdf",
++    "history": [
++      {
++        "role": "user",
++        "content": "How is the unified confidence score computed?"
++      },
++      {
++        "role": "assistant",
++        "content": "It is a weighted combination of the regex, NLP and OCR scores."
++      }
++    ],
++    "question": "What does PSM 11 do?",
++    "evidence": [
++      "PSM 11 (sparse-text mode, used for ID cards and forms where text is scattered)"
++    ],
++    "question_type": "method",
++    "followup_kind": "topic_switch",
++    "answerable": true
++  }
++]
+\ No newline at end of file
+diff --git a/tests/test_eval_metrics.py b/tests/test_eval_metrics.py
+index 2a2239a..743c2b1 100644
+--- a/tests/test_eval_metrics.py
++++ b/tests/test_eval_metrics.py
+@@ -54,3 +54,14 @@ def test_aggregate_shapes():
+     qs = [score_question([{0}], 1, [1, 3]), score_question([set()], 1, [1, 3])]
+     agg = aggregate(qs, [1, 3])
+     assert agg["Hit@1"][0] == 0.5 and "MRR" in agg
++
++
++def test_sentence_final_period_does_not_break_match():
++    chunk = "analysis provides supplementary evidence for LSB-based concealment. Next sentence."
++    ev = "analysis provides supplementary evidence for LSB-based concealment"
++    assert coverage(chunk, ev) == 1.0
++
++
++def test_decimals_are_preserved():
++    from app.evaluation.passage_match import normalize
++    assert "0.435" in normalize("DCT (F1 = 0.435).").split()
+diff --git a/tests/test_followup_eval.py b/tests/test_followup_eval.py
+new file mode 100644
+index 0000000..7a1540b
+--- /dev/null
++++ b/tests/test_followup_eval.py
+@@ -0,0 +1,34 @@
++from types import SimpleNamespace as D
++
++from app.evaluation.followup_eval import STRATEGIES, run
++
++EVIDENCE = "unified_score = 0.50 x regex_score + 0.35 x nlp_score + 0.15 x ocr_score"
++
++
++class FakeRetriever:
++    """Returns the gold chunk only if the query mentions 'unified score'."""
++
++    def invoke(self, query):
++        if "unified score" in query.lower():
++            return [D(page_content="intro " + EVIDENCE, metadata={"page": 6})]
++        return [D(page_content="unrelated", metadata={"page": 1})]
++
++
++class FakeClient:
++    def __init__(self):
++        from types import SimpleNamespace as NS
++        self.chat = NS(completions=NS(create=lambda **k: NS(
++            choices=[NS(message=NS(content="What are the weights in the unified score?"))])))
++
++
++def test_rewrite_beats_question_only_on_ambiguous_followup():
++    item = {"id": "t1", "paper": "p.pdf", "question": "What are the weights?",
++            "history": [{"role": "user", "content": "How is the unified score computed?"},
++                        {"role": "assistant", "content": "A weighted mix."}],
++            "evidence": [EVIDENCE], "followup_kind": "follow_up"}
++    per, detail = run([item], {"p.pdf": FakeRetriever()}, FakeClient(),
++                      {}, "m", [1, 3], 0.7)
++    assert per["question_only"][0]["hit"][1] == 0
++    assert per["rewritten"][0]["hit"][1] == 1
++    assert per["concat_history"][0]["hit"][1] == 1   # history mentions it too
++    assert set(per) == set(STRATEGIES) and detail[0]["rewritten"].endswith("score?")
+diff --git a/tests/test_query_rewriter.py b/tests/test_query_rewriter.py
+new file mode 100644
+index 0000000..53fee5b
+--- /dev/null
++++ b/tests/test_query_rewriter.py
+@@ -0,0 +1,61 @@
++from types import SimpleNamespace as NS
++
++from app.generation.query_rewriter import (
++    build_concat_query, condense_question
++)
++
++HISTORY = [
++    {"role": "user", "content": "How is the unified score computed?"},
++    {"role": "assistant", "content": "A weighted mix. " * 100},
++]
++
++
++class FakeClient:
++    """Mimics groq_client.chat.completions.create."""
++
++    def __init__(self, reply=None, error=None):
++        self.reply, self.error, self.calls = reply, error, []
++        self.chat = NS(completions=NS(create=self._create))
++
++    def _create(self, **kwargs):
++        self.calls.append(kwargs)
++        if self.error:
++            raise self.error
++        return NS(choices=[NS(message=NS(content=self.reply))])
++
++
++def test_no_history_skips_llm_call():
++    client = FakeClient("should not be used")
++    assert condense_question("What is X?", [], client) == "What is X?"
++    assert client.calls == []
++
++
++def test_rewrite_returned_and_cleaned():
++    client = FakeClient('Standalone question: "What are the weights in the unified score?"')
++    out = condense_question("What are the weights?", HISTORY, client)
++    assert out == "What are the weights in the unified score?"
++
++
++def test_long_assistant_turns_are_truncated_in_prompt():
++    client = FakeClient("ok question")
++    condense_question("and that?", HISTORY, client)
++    prompt = client.calls[0]["messages"][0]["content"]
++    assert len(prompt) < 1500 and "..." in prompt
++
++
++def test_llm_error_falls_back_to_original():
++    client = FakeClient(error=RuntimeError("rate limited"))
++    assert condense_question("What are the weights?", HISTORY, client) \
++        == "What are the weights?"
++
++
++def test_empty_multiline_or_runaway_output_is_rejected():
++    for bad in ("", "line one\nline two", "x" * 500):
++        client = FakeClient(bad)
++        assert condense_question("Q?", HISTORY, client) == "Q?"
++
++
++def test_concat_baseline_matches_legacy_format():
++    out = build_concat_query("Q?", HISTORY)
++    assert out.startswith("\nPrevious conversation:") and "Current question:\n\nQ?" in out
++    assert build_concat_query("Q?", []) == "Q?"
+-- 
+2.43.0
+

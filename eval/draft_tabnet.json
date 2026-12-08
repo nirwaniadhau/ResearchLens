@@ -1,0 +1,146 @@
+[
+  {
+    "id": "attentive-interpretable-tabular-learning-01",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "question": "What drawback is associated with soft (neural) decision trees compared to traditional decision trees?",
+    "ground_truth": "Losing automatic feature selection often degrades performance.",
+    "evidence": [
+      "However, losing automatic feature selection often degrades performance."
+    ],
+    "question_type": "conceptual",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-02",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "question": "What is the number of parameters of TabNet for Syn4‑Syn6?",
+    "ground_truth": "31k",
+    "evidence": [
+      "TabNet is a single architecture, and its size is 26k for Syn1-Syn3 and 31k for Syn4-Syn6."
+    ],
+    "question_type": "numerical",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-03",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "question": "What value does the INVASE method achieve in the third metric column?",
+    "ground_truth": ".902 ± .003",
+    "evidence": [
+      "<td>INVASE</td>\n      <td>.690 ± .006</td>\n      <td>.877 ± .003</td>\n      <td>.902 ± .003</td>\n      <td>.787 ± .004</td>\n      <td>.784 ± .005</td>\n      <td>.877 ± .003</td>"
+    ],
+    "question_type": "method",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-04",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "question": "Which model is reported to outperform other methods on the Poker Hand induction dataset?",
+    "ground_truth": "TabNet",
+    "evidence": [
+      "TabNet outperforms other methods, as it can perform highly-nonlinear processing with its depth, without overfitting thanks to instance-wise feature selection."
+    ],
+    "question_type": "comparison",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-05",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "question": "Which features are selected for the Syn2 dataset according to the feature importance masks?",
+    "ground_truth": "X3-X6",
+    "evidence": [
+      "E.g. for Syn2, only X<sub>3</sub>-X<sub>6</sub> are used."
+    ],
+    "question_type": "conceptual",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-06",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "question": "What importance score ratio does TabNet assign to the \"Odor\" feature?",
+    "ground_truth": "43%",
+    "evidence": [
+      "TabNet assigns an importance score ratio of 43% for it, while other methods like LIME (Ribeiro, Singh, and Guestrin 2016), Integrated Gradients (Sundararajan, Taly, and Yan 2017) and DeepLift (Shrikumar, Greenside, and Kundaje 2017) assign less than 30% (Ibrahim et al. 2019)."
+    ],
+    "question_type": "numerical",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-07",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "question": "What mechanism does TabNet employ to select a subset of features at each decision step?",
+    "ground_truth": "a sequential attention mechanism",
+    "evidence": [
+      "TabNet uses a sequential attention mechanism to choose a subset of semantically meaningful features to process at each decision step."
+    ],
+    "question_type": "method",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-08",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "question": "Which two categories of features are processed by the example decision blocks shown in the figure?",
+    "ground_truth": "professional occupation and investments",
+    "evidence": [
+      "Two decision blocks shown as examples process features that are related to professional occupation and investments, respectively, in order to predict the income level."
+    ],
+    "question_type": "comparison",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-09",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "question": "Which learning framework is mentioned as being able to efficiently utilize structured information in real-world tabular datasets?",
+    "ground_truth": "self-supervised learning framework based on TabNet",
+    "evidence": [
+      "We demonstrate that the real world tabular datasets also have structured information that a self-supervised learning framework based on TabNet can utilize efficiently."
+    ],
+    "question_type": "conceptual",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-10",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "question": "In what year was the paper titled \"Deep Neural Decision Forests\" published?",
+    "ground_truth": "2015",
+    "evidence": [
+      "Kontschieder, P.; Fiterau, M.; Criminisi, A.; and Bul, S. R. 2015. Deep Neural Decision Forests. In *ICCV*."
+    ],
+    "question_type": "numerical",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-11",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "question": "Which 2018 paper introduced Adaptive Neural Trees?",
+    "ground_truth": "Tanno, R.; Arulkumaran, K.; Alexander, D. C.; Criminisi, A.; and Nori, A. V. 2018",
+    "evidence": [
+      "Tanno, R.; Arulkumaran, K.; Alexander, D. C.; Criminisi, A.; and Nori, A. V. 2018. Adaptive Neural Trees. *arXiv:1807.06699* ."
+    ],
+    "question_type": "method",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-12",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "question": "Which component of TabNet includes a feature transformer block at each step, the encoder or the decoder?",
+    "ground_truth": "decoder",
+    "evidence": [
+      "(b) TabNet decoder, composed of a feature transformer block at each step."
+    ],
+    "question_type": "comparison",
+    "answerable": true,
+    "reviewed": false
+  }
+]

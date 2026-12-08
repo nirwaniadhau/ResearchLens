@@ -1,0 +1,146 @@
+[
+  {
+    "id": "1_Machine-Learning-Survey-Paper-01",
+    "paper": "1_Machine-Learning-Survey-Paper.pdf",
+    "question": "Which open source software library mentioned in the passage is used for numerical computation with data flow graphs?",
+    "ground_truth": "TensorFlow",
+    "evidence": [
+      "TensorFlow [115,181] is an open source software library for numerical computation using data flow graphs and is very popular in deep learning and computer vision."
+    ],
+    "question_type": "conceptual",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "1_Machine-Learning-Survey-Paper-02",
+    "paper": "1_Machine-Learning-Survey-Paper.pdf",
+    "question": "How many dimensions are referenced in the caption of Figure 7?",
+    "ground_truth": "2",
+    "evidence": [
+      "Figure 7: Uniform quantization of 2-dimensional Data."
+    ],
+    "question_type": "numerical",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "1_Machine-Learning-Survey-Paper-03",
+    "paper": "1_Machine-Learning-Survey-Paper.pdf",
+    "question": "What type of process monitoring is highlighted in Aldrich and Auret's 2013 publication?",
+    "ground_truth": "Unsupervised",
+    "evidence": [
+      "[190] Aldrich and L. Auret, Unsupervised Process Monitoring and Fault Diagnosis with Machine Learning Methods, Springer, 2013."
+    ],
+    "question_type": "method",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "1_Machine-Learning-Survey-Paper-04",
+    "paper": "1_Machine-Learning-Survey-Paper.pdf",
+    "question": "Between a magnetometer and a circular microphone array, which is used to help align with the Earth's magnetic field?",
+    "ground_truth": "magnetometer",
+    "evidence": [
+      "Figure 11. A magnetometer can help align with the earth's field."
+    ],
+    "question_type": "comparison",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "1_Machine-Learning-Survey-Paper-05",
+    "paper": "1_Machine-Learning-Survey-Paper.pdf",
+    "question": "What topic does the 2013 IEEE Sensors Journal article by P. Bellavista et al. address?",
+    "ground_truth": "Convergence of MANET and WSN in IoT urban scenarios",
+    "evidence": [
+      "[197] P. Bellavista et al, “Convergence of MANET and WSN in IoT urban scenarios,” IEEE Sens. J., vol. 13, no. 10, pp. 3558–3567, Oct. 2013."
+    ],
+    "question_type": "conceptual",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "1_Machine-Learning-Survey-Paper-06",
+    "paper": "1_Machine-Learning-Survey-Paper.pdf",
+    "question": "In what year was the paper \"Nearest neighbour pattern classification\" by Cover and Hart published?",
+    "ground_truth": "1967",
+    "evidence": [
+      "T. M. Cover and P. E. Hart, \"Nearest neighbour pattern classification,\" *IEEE Trans. Inform. Theory*, vol. IT-13, pp. 21-27, Jan. 1967."
+    ],
+    "question_type": "numerical",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "1_Machine-Learning-Survey-Paper-07",
+    "paper": "1_Machine-Learning-Survey-Paper.pdf",
+    "question": "Which authors proposed an image compression method that uses PCA combined with clustering?",
+    "ground_truth": "C. W. Wang and J. H. Jeng",
+    "evidence": [
+      "[84] C. W. Wang and J. H. Jeng, \"Image compression using PCA with clustering,\" *ISPACS* New Taipei, pp. 458-462, 2012."
+    ],
+    "question_type": "method",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "1_Machine-Learning-Survey-Paper-08",
+    "paper": "1_Machine-Learning-Survey-Paper.pdf",
+    "question": "Compared to the hidden layers, what specific function does the last layer have?",
+    "ground_truth": "The last layer, namely the output layer, performs classification.",
+    "evidence": [
+      "The last layer, namely the output layer, performs classification."
+    ],
+    "question_type": "comparison",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "1_Machine-Learning-Survey-Paper-09",
+    "paper": "1_Machine-Learning-Survey-Paper.pdf",
+    "question": "What optimization technique is combined with neural networks for soil moisture prediction in the 2015 study?",
+    "ground_truth": "Gradient Descent with Momentum",
+    "evidence": [
+      "[123] S. K. Lenka et al., \"Gradient Descent with Momentum based Neural Network Pattern Classification for the Prediction of Soil Moisture Content in Precision Agriculture,\" *2015 IEEE iNIS.*, Indore, p. 63, 2015."
+    ],
+    "question_type": "conceptual",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "1_Machine-Learning-Survey-Paper-10",
+    "paper": "1_Machine-Learning-Survey-Paper.pdf",
+    "question": "In what year was the soft-margin approach proposed?",
+    "ground_truth": "1995",
+    "evidence": [
+      "In 1995, Vapnik and Cortes proposed the soft-margin approach [38] where the maximum margin constraint is relaxed by introducing the slack variables which allows outliers of either class to be present on the other side of the hyperplane."
+    ],
+    "question_type": "numerical",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "1_Machine-Learning-Survey-Paper-11",
+    "paper": "1_Machine-Learning-Survey-Paper.pdf",
+    "question": "Which authors wrote the work titled \"Narrowband Direction of Arrival Estimation for Antenna Arrays\"?",
+    "ground_truth": "J. Foutz, A. Spanias, M. Banavar",
+    "evidence": [
+      "[88] J. Foutz, A. Spanias, M. Banavar, Narrowband Direction of Arrival Estimation for Antenna Arrays, Synthesis Lectures on Antennas, Morgan & Claypool Publishers, ISBN-13: 978-1598296501, Aug. 2008."
+    ],
+    "question_type": "method",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "1_Machine-Learning-Survey-Paper-12",
+    "paper": "1_Machine-Learning-Survey-Paper.pdf",
+    "question": "Which machine learning category is listed between supervised and semi-supervised algorithms?",
+    "ground_truth": "unsupervised",
+    "evidence": [
+      "Machine Learning algorithms can be broadly classified into three categories based on the properties, style of learning, and the way data are used [13]: supervised, unsupervised and semi-supervised algorithms."
+    ],
+    "question_type": "comparison",
+    "answerable": true,
+    "reviewed": false
+  }
+]

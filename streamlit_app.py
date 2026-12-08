@@ -269,9 +269,19 @@ with st.sidebar:
                         "🔎 Building hybrid retrieval index"
                     )
 
-                    hybrid_retriever = (
+                    hybrid_retriever, ingestion_report = (
                         build_retrieval_pipeline(
-                            pdf_path
+                            pdf_path,
+                            return_report=True
+                        )
+                    )
+
+                    st.session_state.ingestion_warning = (
+                        None if ingestion_report.complete else (
+                            "Figure/table analysis was unavailable for "
+                            f"page(s) {ingestion_report.failed_pages} "
+                            "(API limits). Answers about those visuals "
+                            "may be incomplete."
                         )
                     )
 
@@ -326,6 +336,9 @@ with st.sidebar:
             """,
             unsafe_allow_html=True
         )
+
+        if st.session_state.get("ingestion_warning"):
+            st.warning(st.session_state.ingestion_warning)
 
     else:
 

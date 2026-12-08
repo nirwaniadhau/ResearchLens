@@ -92,6 +92,8 @@ def main():
     ap.add_argument("--model", default=REWRITE_MODEL)
     ap.add_argument("--retriever", default="hybrid",
                     choices=["faiss", "bm25", "hybrid"])
+    ap.add_argument("--allow-partial", action="store_true",
+                    help="Cache the index even if some figure pages failed")
     ap.add_argument("--ks", type=int, nargs="+", default=[1, 3, 5])
     ap.add_argument("--threshold", type=float, default=0.7)
     ap.add_argument("--out", default="eval/followup_results")
@@ -114,7 +116,8 @@ def main():
     retrievers = {}
     for paper in {d["paper"] for d in dataset}:
         store = get_vector_store(os.path.join(args.papers_dir, paper),
-                                 args.cache_dir, True, embeddings)
+                                 args.cache_dir, True, embeddings,
+                                 args.allow_partial)
         retrievers[paper] = make_retrievers(store)[args.retriever]
 
     per_strategy, detail = run(dataset, retrievers, create_groq_client(),

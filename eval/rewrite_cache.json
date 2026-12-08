@@ -1,0 +1,11 @@
+{
+  "1b2a5fed114992422eb91f4efe0558452551dbf7": "What input image size does EfficientNetV2‑S use for steganalysis in the paper?",
+  "497b93b007a280554e8f93071e280ab9db325e20": "Why did the PVD and DCT steganalysis classes achieve significantly lower F1 scores compared to the other steganalysis classes?",
+  "3ada757f9218b6f05447ba4460676d922503147a": "Which words are discarded by Tesseract OCR (via pytesseract) in the framework?",
+  "d90979870e2579914c34bca3b0dd382079ac8a34": "What are the weights of the regex, NLP, and OCR components in the unified confidence score?",
+  "75de392bd8cd7bc69c311d6ef35e756ca99ed89f": "What encryption algorithm is used to protect the generated report and where is the encryption key stored?",
+  "807bc25164717ea4de41285a167b855098106627": "What statistical test is used as the additional check for detecting LSB hidden data in the paper?",
+  "537eab35f54ed9a44f17d5a5873e24bbd34da8e9": "Can the results of the visible-information experiment, which was run on a small sample of representative image categories, be generalised?",
+  "5dc45c1a84a90f039f2d3ee9d3d7048203396d62": "What accuracy did the five-class steganalysis task reach?",
+  "64ced7c770ebca0aabf1ab45130d6e1ae88596bf": "What does PSM 11 do?"
+}

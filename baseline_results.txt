@@ -1,0 +1,951 @@
+Question:
+Which steganalysis classes had the highest reported F1 scores?
+
+Expected:
+Clean (0.985), LSB (0.866), and FFT (0.862).
+
+Generated:
+The steganalysis class with the highest reported F1 score is **Clean (F1 = 0.985)**. The next‑highest scores are for **LSB (F1 = 0.866)** and **FFT (F1 = 0.862)**【PAGE 9】.
+
+Score: 100.00%
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+----------------------------------------
+Question:
+Which steganalysis classes had comparatively lower F1 scores?
+
+Expected:
+PVD (0.557) and DCT (0.435).
+
+Generated:
+The steganalysis classes with comparatively lower F1 scores are **PVD (Pixel Value Differencing) with an F1 of 0.557** and **DCT (Discrete Cosine Transform‑based) with an F1 of 0.435**. These lower scores are noted in Table V on page 9.
+
+Score: 100.00%
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+----------------------------------------
+Question:
+What was the average confidence across the five visible-information evaluation categories?
+
+Expected:
+0.782.
+
+Generated:
+The average confidence across the five visible‑information evaluation categories is **0.782**【PAGE 7】.
+
+Score: 100.00%
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 4
+
+Generating answer...
+
+----------------------------------------
+Question:
+Which visible-information category had the highest reported confidence?
+
+Expected:
+Driving license, with 0.90 confidence.
+
+Generated:
+The driving‑license category had the highest reported confidence, with a confidence score of 0.90 (see page 7).
+
+Score: 100.00%
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+----------------------------------------
+Question:
+How many of the five reported evaluation cases were classified as Critical risk?
+
+Expected:
+Four cases.
+
+Generated:
+Four of the five reported evaluation cases were classified as **Critical risk**【PAGE 8】.
+
+Score: 100.00%
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+----------------------------------------
+Question:
+What percentage of the reported evaluation cases were Critical risk?
+
+Expected:
+80%.
+
+Generated:
+The reported evaluation cases were **80 % Critical risk** (4 out of 5 cases)【PAGE 8】.
+
+Score: 0.00%
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+----------------------------------------
+Question:
+Which image category had the largest number of reported sensitive findings?
+
+Expected:
+Internal system screenshot, with 10 findings.
+
+Generated:
+The **internal system screenshot** category had the largest number of reported sensitive findings, with 10 findings reported (page 8).
+
+Score: 100.00%
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+----------------------------------------
+Question:
+How does the proposed framework differ from an OCR/NLP-oriented pipeline regarding hidden-information detection?
+
+Expected:
+The proposed framework supports hidden-information detection and LSB/PVD/DCT/FFT classification plus LSB statistical analysis; the OCR/NLP-oriented pipeline does not.
+
+Generated:
+The proposed framework adds a dedicated **stegan‑analysis pathway** that examines the image pixels themselves for concealed data, and then fuses this evidence with the results of the OCR/NLP (visible‑information) analysis. In contrast, a pipeline that relies only on OCR and NLP can detect only the text that is visibly rendered in the image; it cannot identify information that is hidden within the image data. This dual‑pathway design (visible‑information analysis + stegan‑analysis) is what distinguishes the proposed system from a pure OCR/NLP‑oriented pipeline 【PAGE 9】, and it is described in the overall architecture where the steganalysis module complements OCR‑based extraction 【PAGE 4】 and the system’s integration of OCR, NER, contextual analysis, and deep‑learning steganalysis 【PAGE 3】.
+
+Score: 44.44%
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+----------------------------------------
+Question:
+What happens when sensitive regions are detected and redaction is selected?
+
+Expected:
+The detected regions are obscured to produce a privacy-preserving image, using OCR word-level bounding boxes for localization.
+
+Generated:
+When a sensitive region is detected and the user chooses **redaction**, the framework obscures (covers) that region in the original image, producing a privacy‑preserving version of the image in which the detected sensitive content is removed. This behavior is described on page 6 (and reiterated on page 8).
+
+Score: 23.53%
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+----------------------------------------
+Question:
+What encryption mechanism is used by default for the generated report?
+
+Expected:
+Fernet symmetric encryption, described as AES-128-CBC with HMAC-SHA256 authentication.
+
+Generated:
+The framework encrypts the generated report by default with **Fernet symmetric encryption** (implemented via the Python cryptography library), which uses **AES‑128‑CBC** for encryption together with **HMAC‑SHA256** for authentication【PAGE 6】.
+
+Score: 55.56%
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 6
+
+Generating answer...
+
+----------------------------------------
+Question:
+What two major evaluation limitations does the paper acknowledge?
+
+Expected:
+The visible-information experiment uses a small sample, and a stronger evaluation would require ground-truth annotated data, class-wise precision/recall/F1, confusion matrices, and controlled baseline comparisons.
+
+Generated:
+The paper points out two key limitations of its evaluation:
+
+1. **Small, non‑representative sample** – the visible‑information experiment was run on only a limited set of image categories, so the confidence and risk percentages cannot be taken as representative of general‑population performance.【PAGE 10】
+
+2. **Insufficient evaluation metrics and baselines** – the study does not include comprehensive ground‑truth annotations, class‑wise precision/recall/F1‑scores, confusion matrices, or controlled comparisons with baseline approaches, which are needed for a fuller assessment.【PAGE 10】
+
+Score: 62.50%
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 4
+
+Generating answer...
+
+----------------------------------------
+Question:
+What future work is identified for improving steganalysis?
+
+Expected:
+Improving detection accuracy for adaptive embedding methods, particularly PVD and DCT.
+
+Generated:
+The authors state that future work should concentrate on enhancing steganalysis for the harder‑to‑detect techniques, specifically **improving detection of PVD‑based and DCT‑based hidden data** (i.e., the more subtle, adaptive embedding methods)【PAGE 9】. They also note that overall “future work will focus on improving detection” of hidden data using their EfficientNetV2‑S forensic module【PAGE 10】.
+
+Score: 81.82%
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 6
+
+Generating answer...
+
+----------------------------------------
+Question:
+What was the total development cost of the proposed DLP framework?
+
+Expected:
+The paper does not report a development cost.
+
+Generated:
+The provided document does not contain any information about the total development cost of the proposed DLP framework. No cost details are mentioned on any of the cited pages (e.g., pages 1‑6).
+
+Score: 75.00%
+
+========================================
+ANSWER EVALUATION RESULTS
+========================================
+Evaluated answers : 30
+Average score     : 76.95%
+
+========================================
+FULL LLM ANSWER EVALUATION
+========================================
+
+----------------------------------------
+Evaluating question 1/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 4
+
+Generating answer...
+
+Question:
+What is the main goal of the proposed Image-Based Data Loss Prevention framework?
+
+Generated Answer:
+The primary aim of the proposed Image‑Based Data Loss Prevention (DLP) framework is to detect and prevent the leakage of sensitive information—both visible (e.g., PII/PHI in scanned documents) and hidden (steganographic) content—from unstructured image files, and to produce secure reports, redacted images, and audit data. 【PAGE 3】【PAGE 1】
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The answer accurately states the goal of detecting both visible and steganographic data leakage in unstructured images, matching the ground truth.
+
+----------------------------------------
+Evaluating question 2/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 4
+
+Generating answer...
+
+Question:
+What validation accuracy did the EfficientNetV2-S steganalysis model achieve?
+
+Generated Answer:
+The EfficientNetV2‑S steganalysis model achieved a **validation accuracy of 78.40%**【PAGE 8】【PAGE 10】【PAGE 1】.
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 0.5
+REASON: Gives the correct validation accuracy but does not mention that it pertains to the five‑class steganalysis task.
+
+----------------------------------------
+Evaluating question 3/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+Question:
+Which five classes are used in the steganalysis classification task?
+
+Generated Answer:
+The steganalysis classifier is trained to distinguish five categories:
+
+- **Clean**  
+- **LSB** (Least‑Significant‑Bit)  
+- **PVD** (Pixel‑Value‑Difference)  
+- **DCT** (Discrete‑Cosine‑Transform)  
+- **FFT** (Fast‑Fourier‑Transform)
+
+These five classes are explicitly listed in the paper (see pages 5 and 8).
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The answer lists exactly the five classes specified in the ground truth.
+
+----------------------------------------
+Evaluating question 4/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 4
+
+Generating answer...
+
+Question:
+What OCR engine is used in the proposed framework?
+
+Generated Answer:
+The framework uses the **Tesseract OCR engine** (accessed through the `pytesseract` library) to extract text from images【Page 5】.
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The answer correctly states Tesseract OCR via pytesseract, matching the ground truth.
+
+----------------------------------------
+Evaluating question 5/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 4
+
+Generating answer...
+
+Question:
+Which deep learning architecture is used for steganalysis?
+
+Generated Answer:
+The steganalysis component uses an **EfficientNetV2‑S convolutional neural network** (with ImageNet‑pretrained weights) as its deep‑learning architecture【PAGE 5】.
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The answer exactly matches the ground‑truth architecture and pretrained‑weight details.
+
+----------------------------------------
+Evaluating question 6/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 6
+
+Generating answer...
+
+Question:
+Which steganographic techniques are explicitly supported?
+
+Generated Answer:
+The system’s steganalysis module explicitly supports detection of the following techniques:
+
+- Least Significant Bit (LSB)  
+- Pixel Value Differencing (PVD)  
+- Discrete Cosine Transform (DCT)  
+- Fast Fourier Transform (FFT)
+
+These four methods are listed as the supported steganographic techniques in the paper (see pages 2 and 10).
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The answer lists exactly the four techniques (LSB, PVD, DCT, FFT) specified in the ground truth.
+
+----------------------------------------
+Evaluating question 7/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+Question:
+What statistical test provides supplementary evidence for LSB-based concealment?
+
+Generated Answer:
+The supplementary evidence for LSB‑based concealment is provided by a **chi‑square statistical test (chi‑square analysis)**【PAGE 6】【PAGE 8】【PAGE 10】.
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The answer correctly states that a chi-square statistical test provides the supplementary evidence, matching the ground truth.
+
+----------------------------------------
+Evaluating question 8/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 6
+
+Generating answer...
+
+Question:
+What three components are combined in the unified confidence score?
+
+Generated Answer:
+The unified confidence score combines three components:
+
+1. **Pattern (regex) component** – the confidence from pattern‑based detection.  
+2. **NLP (contextual) component** – the confidence from contextual/NLP analysis.  
+3. **OCR‑quality component** – the confidence derived from the OCR scan quality.
+
+These three are fused by the confidence‑scoring engine (see page 6).
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The answer correctly lists regex, NLP, and OCR components, matching the ground truth fully.
+
+----------------------------------------
+Evaluating question 9/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 6
+
+Generating answer...
+
+Question:
+What is the formula for the unified confidence score?
+
+Generated Answer:
+The unified confidence score is calculated as  
+
+\[
+\text{unified\_score} = 0.50 \times \text{regex\_score} \;+\; 0.35 \times \text{nlp\_score} \;+\; 0.15 \times \text{ocr\_score}
+\]
+
+(see Page 6, section “G. Evidence Fusion and Risk Assessment”).
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The generated answer exactly matches the ground‑truth formula and includes all required components.
+
+----------------------------------------
+Evaluating question 10/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+Question:
+What risk category is assigned to a unified score of 0.85 or higher?
+
+Generated Answer:
+The risk category assigned to a unified score of **0.85 or higher is CRITICAL**【PAGE 6】.
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The answer exactly matches the ground‑truth information, providing the correct risk category.
+
+----------------------------------------
+Evaluating question 11/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+Question:
+What risk category is assigned when the score is below 0.30?
+
+Generated Answer:
+The risk category assigned to a score **below 0.30** is **REVIEW**. (See page 6.)
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The generated answer correctly states the risk category as "REVIEW" and fully covers the ground‑truth information.
+
+----------------------------------------
+Evaluating question 12/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+Question:
+How many sensitive-information categories does the implemented DLP detector support?
+
+Generated Answer:
+The implemented DLP detector supports **fourteen** sensitive‑information categories【PAGE 5】.
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The answer correctly states the detector supports fourteen categories, matching the ground truth.
+
+----------------------------------------
+Evaluating question 13/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 3
+
+Generating answer...
+
+Question:
+What Tesseract confidence threshold is used to discard low-confidence words?
+
+Generated Answer:
+The system discards any OCR word whose Tesseract confidence score is **below 60** (on a 0–100 scale)【PAGE 5】.
+
+LLM Evaluation:
+CORRECTNESS: 1
+COMPLETENESS: 1
+REASON: The generated answer exactly matches the ground‑truth threshold and scale.
+
+----------------------------------------
+Evaluating question 14/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+Question:
+What image size is used as the model input for steganalysis?
+
+Generated Answer:
+The provided document does not specify the image size used as input for the steganalysis model.
+
+LLM Evaluation:
+CORRECTNESS: 0.0
+COMPLETENESS: 0.0
+REASON: The answer fails to provide the correct image size (256 × 256 RGB) and instead incorrectly claims the information is unspecified.
+
+----------------------------------------
+Evaluating question 15/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 4
+
+Generating answer...
+
+Question:
+What F1 score did the Clean class achieve?
+
+Generated Answer:
+The Clean class achieved an F1 score of **0.985**【PAGE 9】.
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The answer correctly states the F1 score as 0.985, matching the ground truth and includes the required information.
+
+----------------------------------------
+Evaluating question 16/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+Question:
+What F1 score did the DCT class achieve?
+
+Generated Answer:
+The DCT class achieved an F1 score of **0.435** (see Page 9).
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The answer provides the exact F1 score (0.435) as in the ground truth, fully covering the required information.
+
+----------------------------------------
+Evaluating question 17/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 4
+
+Generating answer...
+
+Question:
+What F1 score did the PVD class achieve?
+
+Generated Answer:
+The PVD class achieved an F1 score of **0.557**【PAGE 9】.
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The answer exactly matches the ground-truth F1 score of 0.557.
+
+----------------------------------------
+Evaluating question 18/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 6
+
+Generating answer...
+
+Question:
+Which steganalysis classes had the highest reported F1 scores?
+
+Generated Answer:
+The steganalysis class with the highest reported F1 score is **Clean (F1 = 0.985)**. The next‑highest scores are for **LSB (F1 = 0.866)** and **FFT (F1 = 0.862)**【PAGE 9】.
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The answer exactly matches the ground‑truth list and scores.
+
+----------------------------------------
+Evaluating question 19/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+Question:
+Which steganalysis classes had comparatively lower F1 scores?
+
+Generated Answer:
+The classes with comparatively lower F1 scores are **Pixel Value Differencing (PVD)** with an F1 of 0.557 and **Discrete Cosine Transform‑based (DCT)** with an F1 of 0.435. (See Table V on page 9.)
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The answer exactly matches the ground‑truth classes and their F1 scores, providing all required information.
+
+----------------------------------------
+Evaluating question 20/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+Question:
+What was the average confidence across the five visible-information evaluation categories?
+
+Generated Answer:
+The average confidence across the five visible‑information evaluation categories is **0.782**【PAGE 7】.
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The generated answer exactly matches the ground‑truth value of 0.782.
+
+----------------------------------------
+Evaluating question 21/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 4
+
+Generating answer...
+
+Question:
+Which visible-information category had the highest reported confidence?
+
+Generated Answer:
+The driving‑license category had the highest reported confidence, with a confidence score of 0.90 (see page 7).
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The answer correctly states the driving‑license category and the 0.90 confidence, matching the ground truth.
+
+----------------------------------------
+Evaluating question 22/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+Question:
+How many of the five reported evaluation cases were classified as Critical risk?
+
+Generated Answer:
+Four of the five reported evaluation cases were classified as **Critical risk** (4 out of 5, 80%)【PAGE 8】.
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The answer correctly states that four cases were classified as Critical risk, matching the ground truth and providing the necessary information.
+
+----------------------------------------
+Evaluating question 23/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+Question:
+What percentage of the reported evaluation cases were Critical risk?
+
+Generated Answer:
+The reported evaluation cases were **80 % Critical risk** (4 out of 5 cases)【PAGE 8】.
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The answer correctly states the percentage as 80% and includes the relevant detail.
+
+----------------------------------------
+Evaluating question 24/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+Question:
+Which image category had the largest number of reported sensitive findings?
+
+Generated Answer:
+The **internal system screenshot** category had the largest number of reported sensitive findings, with 10 findings reported (see Page 8).
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The answer correctly states the category and the number of findings, matching the ground truth.
+
+----------------------------------------
+Evaluating question 25/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+Question:
+How does the proposed framework differ from an OCR/NLP-oriented pipeline regarding hidden-information detection?
+
+Generated Answer:
+The proposed framework adds a dedicated **stegan‑analysis pathway** that examines the image pixels for information that may be concealed (e.g., hidden or embedded data), and then fuses this evidence with the results of the visible‑text analysis. In contrast, a traditional OCR/NLP‑oriented pipeline only extracts and processes **visible** text (via OCR, pattern‑based detection, contextual NLP/NER) and therefore cannot detect information that is hidden within the image data. This dual‑pathway design—visible‑information analysis plus a separate steganalysis channel with evidence fusion—is what distinguishes the proposed system from a pure OCR/NLP pipeline【PAGE 9】; the overall architecture is described on page 4【PAGE 4】.
+
+LLM Evaluation:
+CORRECTNESS: 0.5
+COMPLETENESS: 0.5
+REASON: correctly notes hidden‑information detection vs. OCR/NLP pipeline, but omits the LSB/PVD/DCT/FFT classification and LSB statistical analysis details.
+
+----------------------------------------
+Evaluating question 26/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+Question:
+What happens when sensitive regions are detected and redaction is selected?
+
+Generated Answer:
+When a sensitive region is detected and the user chooses **redaction**, the framework obscures (covers) that region in the original image, producing a privacy‑preserving version of the image in which the detected sensitive content is removed. This behavior is described on page 6 (and reiterated on page 8).
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 0.5
+REASON: The answer correctly describes obscuring regions to create a privacy‑preserving image, but omits the detail that OCR word‑level bounding boxes are used for localization.
+
+----------------------------------------
+Evaluating question 27/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 5
+
+Generating answer...
+
+Question:
+What encryption mechanism is used by default for the generated report?
+
+Generated Answer:
+The framework encrypts the generated report by default with **Fernet symmetric encryption** – specifically, AES‑128‑CBC combined with HMAC‑SHA256 authentication from the Python cryptography library (page 6).
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The answer exactly matches the ground‑truth details, naming Fernet symmetric encryption and its AES‑128‑CBC with HMAC‑SHA256 components.
+
+----------------------------------------
+Evaluating question 28/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 6
+
+Generating answer...
+
+Question:
+What two major evaluation limitations does the paper acknowledge?
+
+Generated Answer:
+The paper points out two key limitations of its evaluation:
+
+1. **Small, non‑representative sample** – the visible‑information experiment was run on only a limited set of image categories, so the confidence and risk percentages cannot be taken as representative of general‑population performance.【PAGE 10】
+
+2. **Insufficient evaluation metrics and baselines** – the study does not include comprehensive ground‑truth annotations, class‑wise precision/recall/F1‑scores, confusion matrices, or controlled comparisons with baseline approaches, which are needed for a fuller assessment.【PAGE 10】
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The answer accurately lists both limitations—small sample size and lack of comprehensive evaluation metrics/baselines—as described in the ground truth.
+
+----------------------------------------
+Evaluating question 29/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 4
+
+Generating answer...
+
+Question:
+What future work is identified for improving steganalysis?
+
+Generated Answer:
+The authors state that future work should concentrate on enhancing steganalysis for the harder‑to‑detect techniques, specifically **improving detection of PVD‑based and DCT‑based hidden data** (i.e., the more subtle, adaptive embedding methods)【PAGE 9】. They also note that overall “future work will focus on improving detection” of hidden data using their EfficientNetV2‑S forensic module【PAGE 10】.
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: The answer correctly states that future work aims to improve detection of adaptive embedding methods, specifically PVD and DCT, matching the ground truth.
+
+----------------------------------------
+Evaluating question 30/30
+----------------------------------------
+
+========================================
+RETRIEVING RELEVANT CONTEXT
+========================================
+Retrieved chunks: 6
+
+Generating answer...
+
+Question:
+What was the total development cost of the proposed DLP framework?
+
+Generated Answer:
+The provided document does not contain any information about the total development cost of the proposed DLP framework. No cost details are mentioned on any of the cited pages (e.g., pages 1‑6).
+
+LLM Evaluation:
+CORRECTNESS: 1.0
+COMPLETENESS: 1.0
+REASON: It accurately states that the paper does not report any development cost, matching the ground truth.
+
+========================================
+LLM ANSWER EVALUATION RESULTS
+========================================
+Questions evaluated : 30
+Average correctness : 0.95
+Average completeness: 0.92
+(.venv) PS D:\ResearchLens> 

@@ -1,0 +1,1050 @@
+From 44e18e0bda2e1ba5502ca7eac008abe0faa9df0c Mon Sep 17 00:00:00 2001
+From: s <s@l>
+Date: Tue, 8 Dec 2026 04:24:46 +0000
+Subject: [PATCH] Resilient visual analysis: figure-page filter, per-page
+ cache, throttling, provider fallback chain, failure reporting
+
+---
+ .env.example                     |  12 +
+ README.md                        |  13 +-
+ app/evaluation/followup_eval.py  |   5 +-
+ app/evaluation/run_eval.py       |  43 +++-
+ app/ingestion/visual_analyzer.py | 388 ++++++++++++++++++++++++++++---
+ app/pipeline.py                  | 147 +++++-------
+ streamlit_app.py                 |  17 +-
+ tests/test_visual_analyzer.py    | 179 ++++++++++++++
+ 8 files changed, 671 insertions(+), 133 deletions(-)
+ create mode 100644 tests/test_visual_analyzer.py
+
+diff --git a/.env.example b/.env.example
+index 95677b8..f1a459f 100644
+--- a/.env.example
++++ b/.env.example
+@@ -5,3 +5,15 @@ GROQ_API_KEY=
+ 
+ # Optional: where the CLI saves / the API loads the FAISS index
+ # FAISS_PATH=vectorstore/researchlens_faiss
++
++# --- Visual analysis (all optional; defaults shown) ---
++# Gemini free tier is tiny (the log showed 5 requests/min, 20/day for one
++# model). Quotas are per model: list several model IDs you have verified in
++# Google AI Studio to use each one's free quota in turn.
++# GEMINI_MODELS=gemini-3.8-flash
++# GEMINI_RPM=5
++# Groq vision fallback (uses GROQ_API_KEY). Set to "off" to disable.
++# GROQ_VISION_MODEL=qwen/qwen3.6-27b
++# GROQ_VISION_RPM=10
++# Where described pages are cached so they are never paid for twice
++# VISUAL_CACHE_DIR=vectorstore/visual_cache
+diff --git a/README.md b/README.md
+index 6db8456..af619b6 100644
+--- a/README.md
++++ b/README.md
+@@ -25,7 +25,9 @@ Users can upload a research paper, ask questions about its methodology, findings
+ - Parses research papers using LlamaCloud.
+ - Extracts page-level text and Markdown content.
+ - Uses PyMuPDF to detect images and vector drawings.
+-- Integrates Google Gemini for visual analysis of meaningful figures, diagrams, and charts.
++- Analyses only pages that contain real figures, diagrams or tables (not every page that has a header rule).
++- Uses vision models through a provider chain (Gemini, then Groq vision, then text-only), with a per-page disk cache, rate-limit throttling and retry/back-off that honours the API's own retry hints.
++- Reports which pages failed visual analysis instead of hiding it; the web app shows a warning and the evaluation refuses to cache an incomplete "multimodal" index.
+ - Combines extracted text and visual descriptions into structured documents.
+ 
+ ### 🧩 2. Intelligent Document Chunking
+@@ -219,7 +221,7 @@ ResearchLens/
+ ├── app/
+ │   ├── ingestion/
+ │   │   ├── parser.py            # LlamaCloud PDF parsing
+-│   │   ├── visual_analyzer.py   # Gemini page-visual analysis
++│   │   ├── visual_analyzer.py   # cached, throttled vision calls + fallbacks
+ │   │   └── chunker.py           # page documents + chunking
+ │   ├── retrieval/
+ │   │   ├── embeddings.py        # Sentence Transformers
+@@ -319,6 +321,10 @@ GROQ_API_KEY=your_groq_api_key
+ 
+ **Important:** Never commit your `.env` file or expose your API credentials publicly.
+ 
++### Optional: vision provider settings
++
++Visual analysis is configured through environment variables (see `.env.example`): `GEMINI_API_KEY`, `GEMINI_MODELS` (comma-separated, each model has its own free quota), `GEMINI_RPM`, `GROQ_VISION_MODEL` (or `off`), `GROQ_VISION_RPM`, `VISUAL_CACHE_DIR`. With no keys set, ingestion still works as text-only.
++
+ ### 5. Run the Application
+ 
+ **Web app (Streamlit):**
+@@ -361,7 +367,6 @@ After uploading a research paper, users can ask questions such as:
+ 
+ ## 🔮 Future Improvements
+ 
+-- Fault-tolerant multimodal ingestion with improved API retry and fallback handling.
+ - Cross-encoder reranking to improve retrieval relevance.
+ - More comprehensive RAG evaluation using faithfulness and answer-relevance metrics.
+ - Clickable citations with supporting PDF page previews.
+@@ -373,7 +378,7 @@ After uploading a research paper, users can ask questions such as:
+ 
+ ## ⚠️ Current Limitations
+ 
+-- Document parsing and visual analysis depend on external API availability and quotas.
++- Document parsing and visual analysis depend on external API availability and quotas. Free vision tiers are small (one tested Gemini model allowed 5 requests/min and 20/day), so large documents may fall back to text-only for some pages; the app reports when this happens. Figure-page detection is a size heuristic and can miss small figures.
+ - Processing large documents may take longer depending on document complexity and API response times.
+ - Visual understanding may be limited for complex diagrams or low-quality scanned pages.
+ - LLM-generated responses should be verified against the original research paper.
+diff --git a/app/evaluation/followup_eval.py b/app/evaluation/followup_eval.py
+index 53418e7..bc46797 100644
+--- a/app/evaluation/followup_eval.py
++++ b/app/evaluation/followup_eval.py
+@@ -92,6 +92,8 @@ def main():
+     ap.add_argument("--model", default=REWRITE_MODEL)
+     ap.add_argument("--retriever", default="hybrid",
+                     choices=["faiss", "bm25", "hybrid"])
++    ap.add_argument("--allow-partial", action="store_true",
++                    help="Cache the index even if some figure pages failed")
+     ap.add_argument("--ks", type=int, nargs="+", default=[1, 3, 5])
+     ap.add_argument("--threshold", type=float, default=0.7)
+     ap.add_argument("--out", default="eval/followup_results")
+@@ -114,7 +116,8 @@ def main():
+     retrievers = {}
+     for paper in {d["paper"] for d in dataset}:
+         store = get_vector_store(os.path.join(args.papers_dir, paper),
+-                                 args.cache_dir, True, embeddings)
++                                 args.cache_dir, True, embeddings,
++                                 args.allow_partial)
+         retrievers[paper] = make_retrievers(store)[args.retriever]
+ 
+     per_strategy, detail = run(dataset, retrievers, create_groq_client(),
+diff --git a/app/evaluation/run_eval.py b/app/evaluation/run_eval.py
+index 2755ba2..28309ce 100644
+--- a/app/evaluation/run_eval.py
++++ b/app/evaluation/run_eval.py
+@@ -51,8 +51,15 @@ def covered_sets(docs, item, threshold):
+     ], len(pages)
+ 
+ 
+-def get_vector_store(paper_path, cache_dir, use_visuals, embeddings):
+-    """Build (or load from cache) the FAISS index for one paper."""
++def get_vector_store(paper_path, cache_dir, use_visuals, embeddings,
++                     allow_partial=False):
++    """
++    Build (or load from cache) the FAISS index for one paper.
++
++    A multimodal ("mm") index is only cached if every figure page was
++    analysed; otherwise a "text + visuals" run would silently be a
++    text-only run. Pass allow_partial=True to cache anyway.
++    """
+     from app.pipeline import build_index
+     from app.retrieval.faiss_store import (
+         load_faiss_store, save_faiss_store
+@@ -63,11 +70,24 @@ def get_vector_store(paper_path, cache_dir, use_visuals, embeddings):
+     path = os.path.join(cache_dir, f"{stem}_{variant}")
+ 
+     store = load_faiss_store(path, embeddings)
+-    if store is None:
+-        store = build_index(
+-            paper_path, embeddings=embeddings, use_visuals=use_visuals
++    if store is not None:
++        return store
++
++    store, report = build_index(
++        paper_path, embeddings=embeddings,
++        use_visuals=use_visuals, return_report=True
++    )
++
++    if use_visuals and not report.complete and not allow_partial:
++        raise RuntimeError(
++            f"Visual analysis failed on pages {report.failed_pages} of "
++            f"{os.path.basename(paper_path)}; index NOT cached as "
++            "multimodal. Successful pages are cached, so re-running "
++            "later only retries the failed ones. Use --allow-partial to "
++            "keep this index anyway."
+         )
+-        save_faiss_store(store, path)
++
++    save_faiss_store(store, path)
+     return store
+ 
+ 
+@@ -83,7 +103,8 @@ def make_retrievers(store, k=MAX_K):
+     }
+ 
+ 
+-def evaluate(dataset, papers_dir, cache_dir, use_visuals, ks, threshold):
++def evaluate(dataset, papers_dir, cache_dir, use_visuals, ks, threshold,
++             allow_partial=False):
+     from app.retrieval.embeddings import create_embedding_model
+ 
+     embeddings = create_embedding_model()
+@@ -100,7 +121,8 @@ def evaluate(dataset, papers_dir, cache_dir, use_visuals, ks, threshold):
+     for paper, items in by_paper.items():
+         path = os.path.join(papers_dir, paper)
+         print(f"\n== {paper}: {len(items)} questions")
+-        store = get_vector_store(path, cache_dir, use_visuals, embeddings)
++        store = get_vector_store(path, cache_dir, use_visuals, embeddings,
++                                 allow_partial)
+         retrievers = make_retrievers(store)
+ 
+         for item in items:
+@@ -143,6 +165,8 @@ def main():
+     ap.add_argument("--cache-dir", default="vectorstore/eval")
+     ap.add_argument("--no-visuals", action="store_true",
+                     help="Text-only ingestion (ablation: no Gemini)")
++    ap.add_argument("--allow-partial", action="store_true",
++                    help="Cache the index even if some figure pages failed")
+     ap.add_argument("--ks", type=int, nargs="+", default=[1, 3, 5])
+     ap.add_argument("--threshold", type=float, default=0.7)
+     ap.add_argument("--out", default="eval/results")
+@@ -154,7 +178,8 @@ def main():
+     dataset = load_dataset(args.dataset)
+     per_strategy, detail = evaluate(
+         dataset, args.papers_dir, args.cache_dir,
+-        not args.no_visuals, args.ks, args.threshold
++        not args.no_visuals, args.ks, args.threshold,
++        args.allow_partial
+     )
+ 
+     metric_names = [f"Hit@{k}" for k in args.ks] + ["MRR"]
+diff --git a/app/ingestion/visual_analyzer.py b/app/ingestion/visual_analyzer.py
+index 4f6f06b..ac458f7 100644
+--- a/app/ingestion/visual_analyzer.py
++++ b/app/ingestion/visual_analyzer.py
+@@ -1,26 +1,34 @@
+-from google import genai
+-from google.genai import types
+-import os
++"""
++Fault-tolerant visual analysis of PDF pages.
+ 
++Free-tier vision APIs are rate-limited and sometimes overloaded, so this
++module never assumes a call will work:
+ 
+-def create_gemini_client():
++  * page_has_figures()  only pages with real figures/tables are sent
++  * PageCache           a described page is never paid for twice
++  * RateLimiter         calls are spaced to stay under the provider's RPM
++  * error classification: rate limit -> wait and retry; overloaded ->
++                          back off; daily quota / bad key -> stop using
++                          that provider for this run
++  * VisualAnalyzer      tries providers in order (e.g. Gemini, then Groq
++                          vision) and reports failures instead of hiding them
++"""
+ 
+-    gemini_api_key = os.getenv("GEMINI_API_KEY")
++import base64
++import hashlib
++import json
++import logging
++import os
++import re
++import time
++from dataclasses import dataclass, field
+ 
+-    return genai.Client(
+-        api_key=gemini_api_key
+-    )
++logger = logging.getLogger(__name__)
+ 
++PROMPT_VERSION = "v1"
++NO_VISUAL_MARKER = "no significant visual information"
+ 
+-def analyze_page_image(
+-    gemini_client,
+-    image_bytes
+-):
+-    """
+-    Analyze a rendered PDF page using Gemini vision.
+-    """
+-
+-    prompt = """
++PROMPT = """
+ You are analyzing a page from a research paper.
+ 
+ Describe the important visual information on this page that
+@@ -43,15 +51,337 @@ If there is no meaningful visual information, say:
+ "No significant visual information."
+ """
+ 
+-    response = gemini_client.models.generate_content(
+-        model="gemini-3.8-flash",
+-        contents=[
+-            types.Part.from_bytes(
+-                data=image_bytes,
+-                mime_type="image/png"
+-            ),
+-            prompt
+-        ]
+-    )
+-
+-    return response.text
+\ No newline at end of file
++
++# ----------------------------------------------------------------------
++# 1. Which pages deserve a vision call?
++# ----------------------------------------------------------------------
++
++def page_has_figures(page, min_image_frac=0.04, min_cluster_frac=0.03,
++                     min_cluster_side=40):
++    """
++    True if the page holds a real image, chart, diagram or table.
++
++    The old check (any image or any drawing) was true for nearly every
++    page, because header rules and table borders count as drawings. Here
++    an image must cover a meaningful part of the page, and vector drawings
++    are grouped into clusters that must be big enough to be a figure.
++    """
++    import pymupdf
++
++    area = page.rect.width * page.rect.height
++    if area <= 0:
++        return False
++
++    for info in page.get_image_info():
++        r = pymupdf.Rect(info["bbox"])
++        if r.width * r.height / area >= min_image_frac:
++            return True
++
++    try:
++        clusters = page.cluster_drawings()
++    except Exception:  # very old PyMuPDF
++        return False
++
++    for r in clusters:
++        if (r.width >= min_cluster_side and r.height >= min_cluster_side
++                and r.width * r.height / area >= min_cluster_frac):
++            return True
++    return False
++
++
++# ----------------------------------------------------------------------
++# 2. Disk cache: never pay twice for the same page image
++# ----------------------------------------------------------------------
++
++class PageCache:
++    def __init__(self, directory):
++        self.directory = directory
++        if directory:
++            os.makedirs(directory, exist_ok=True)
++
++    def _path(self, image_bytes):
++        key = hashlib.sha1(
++            image_bytes + PROMPT_VERSION.encode()
++        ).hexdigest()
++        return os.path.join(self.directory, key + ".json")
++
++    def get(self, image_bytes):
++        if not self.directory:
++            return None
++        try:
++            with open(self._path(image_bytes), encoding="utf-8") as f:
++                return json.load(f)
++        except (OSError, ValueError):
++            return None
++
++    def put(self, image_bytes, text, provider):
++        if not self.directory:
++            return
++        try:
++            with open(self._path(image_bytes), "w", encoding="utf-8") as f:
++                json.dump({"text": text, "provider": provider}, f)
++        except OSError as error:
++            logger.warning("Could not write visual cache: %s", error)
++
++
++# ----------------------------------------------------------------------
++# 3. Rate limiting and error classification
++# ----------------------------------------------------------------------
++
++class RateLimiter:
++    """Spaces calls at least 60/rpm seconds apart."""
++
++    def __init__(self, rpm, clock=time.monotonic, sleep=time.sleep):
++        self.interval = 60.0 / rpm if rpm else 0.0
++        self.clock, self.sleep = clock, sleep
++        self._last = None
++
++    def wait(self):
++        if self._last is not None:
++            remaining = self.interval - (self.clock() - self._last)
++            if remaining > 0:
++                self.sleep(remaining)
++        self._last = self.clock()
++
++
++_DURATION = re.compile(
++    r"(?:retry(?:Delay)?|try again)\D{0,12}?(?=\d)"
++    r"(?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)s)?(?:([\d.]+)ms)?", re.I)
++
++
++def parse_retry_delay(message):
++    """Seconds suggested by the API ('retry in 19.7s', 'retryDelay: 13463s')."""
++    for match in _DURATION.finditer(message):
++        h, m, s, ms = match.groups()
++        if h or m or s or ms:
++            return (int(h or 0) * 3600 + int(m or 0) * 60
++                    + float(s or 0) + float(ms or 0) / 1000)
++    return None
++
++
++def classify_error(error):
++    """
++    Returns (kind, delay_seconds_or_None) where kind is one of:
++      'rate_limit'   per-minute limit: wait, then retry
++      'overloaded'   temporary server trouble: back off, then retry
++      'exhausted'    daily quota used up: stop using this provider
++      'fatal'        bad key / unknown model / no permission: stop using it
++      'bad_request'  this page is the problem (e.g. too large): skip the
++                     page for this provider, keep using the provider
++    """
++    text = str(error)
++    lower = text.lower()
++    code = getattr(error, "code", None) or getattr(error, "status_code", None)
++    delay = parse_retry_delay(text)
++
++    if code == 429 or "resource_exhausted" in lower or "rate limit" in lower:
++        daily = ("perday" in lower or "per day" in lower)
++        if daily or (delay is not None and delay > 120):
++            return "exhausted", delay
++        return "rate_limit", delay
++    if code in (500, 502, 503, 504) or "unavailable" in lower \
++            or "overloaded" in lower:
++        return "overloaded", delay
++    if code in (401, 403, 404) or any(
++            w in lower for w in ("not_found", "permission_denied",
++                                 "api key", "invalid_api_key")):
++        return "fatal", None
++    if code == 400:
++        return "bad_request", None
++    return "overloaded", delay  # unknown: treat as transient
++
++
++class ProviderUnavailable(Exception):
++    """Provider should not be used again during this run."""
++
++
++# ----------------------------------------------------------------------
++# 4. Providers
++# ----------------------------------------------------------------------
++
++class GeminiProvider:
++    def __init__(self, client, model, rpm):
++        self.client, self.model = client, model
++        self.name = f"gemini:{model}"
++        self.rpm = rpm
++
++    def describe(self, image_bytes):
++        from google.genai import types
++        response = self.client.models.generate_content(
++            model=self.model,
++            contents=[types.Part.from_bytes(data=image_bytes,
++                                            mime_type="image/png"), PROMPT],
++        )
++        return response.text or ""
++
++
++class GroqVisionProvider:
++    def __init__(self, client, model, rpm):
++        self.client, self.model = client, model
++        self.name = f"groq:{model}"
++        self.rpm = rpm
++
++    def describe(self, image_bytes):
++        data_uri = "data:image/png;base64," + base64.b64encode(
++            image_bytes).decode()
++        response = self.client.chat.completions.create(
++            model=self.model,
++            messages=[{"role": "user", "content": [
++                {"type": "text", "text": PROMPT},
++                {"type": "image_url", "image_url": {"url": data_uri}},
++            ]}],
++            temperature=0,
++        )
++        return response.choices[0].message.content or ""
++
++
++def build_default_providers():
++    """
++    Providers from environment variables:
++      GEMINI_API_KEY      enables Gemini
++      GEMINI_MODELS       comma-separated model ids, tried in order
++                          (each model has its own free quota)
++      GEMINI_RPM          requests/minute to allow (default 5)
++      GROQ_API_KEY        enables the Groq vision fallback
++      GROQ_VISION_MODEL   default qwen/qwen3.6-27b; 'off' disables
++      GROQ_VISION_RPM     default 10
++    """
++    providers = []
++
++    gemini_key = os.getenv("GEMINI_API_KEY")
++    if gemini_key:
++        from google import genai
++        client = genai.Client(api_key=gemini_key)
++        rpm = float(os.getenv("GEMINI_RPM", "5"))
++        models = os.getenv("GEMINI_MODELS", "gemini-3.8-flash").split(",")
++        providers += [GeminiProvider(client, m.strip(), rpm)
++                      for m in models if m.strip()]
++
++    groq_key = os.getenv("GROQ_API_KEY")
++    groq_model = os.getenv("GROQ_VISION_MODEL", "qwen/qwen3.6-27b")
++    if groq_key and groq_model.lower() != "off":
++        from groq import Groq
++        providers.append(GroqVisionProvider(
++            Groq(api_key=groq_key), groq_model,
++            float(os.getenv("GROQ_VISION_RPM", "10"))))
++
++    return providers
++
++
++# ----------------------------------------------------------------------
++# 5. The analyzer: cache -> providers -> report
++# ----------------------------------------------------------------------
++
++@dataclass
++class PageResult:
++    text: str = ""
++    status: str = "failed"          # ok | cached | no_visual | failed
++    provider: str = ""
++
++
++@dataclass
++class IngestionReport:
++    total_pages: int = 0
++    skipped_no_figures: int = 0
++    described: int = 0              # fresh provider calls that worked
++    cached: int = 0
++    no_visual: int = 0              # provider said "nothing meaningful"
++    failed_pages: list = field(default_factory=list)
++    by_provider: dict = field(default_factory=dict)
++
++    @property
++    def figure_pages(self):
++        return (self.described + self.cached + self.no_visual
++                + len(self.failed_pages))
++
++    @property
++    def complete(self):
++        return not self.failed_pages
++
++    def summary(self):
++        line = (f"Visual analysis: {self.figure_pages} figure page(s) of "
++                f"{self.total_pages} -> {self.described} described, "
++                f"{self.cached} from cache, {self.no_visual} no visual, "
++                f"{len(self.failed_pages)} failed")
++        if self.by_provider:
++            line += " | providers: " + ", ".join(
++                f"{k}={v}" for k, v in self.by_provider.items())
++        if self.failed_pages:
++            line += f" | FAILED PAGES: {self.failed_pages}"
++        return line
++
++
++class VisualAnalyzer:
++    def __init__(self, providers, cache=None, max_attempts=3,
++                 sleep=time.sleep, clock=time.monotonic, max_wait=65):
++        self.providers = list(providers)
++        self.cache = cache or PageCache(None)
++        self.max_attempts = max_attempts
++        self.sleep, self.max_wait = sleep, max_wait
++        self._limiters = {p.name: RateLimiter(p.rpm, clock, sleep)
++                          for p in self.providers}
++        self._disabled = {}          # provider name -> reason
++
++    @property
++    def available(self):
++        return [p for p in self.providers if p.name not in self._disabled]
++
++    def _call(self, provider, image_bytes):
++        """One provider, with retries. Raises ProviderUnavailable or Exception."""
++        last_error = None
++        for attempt in range(1, self.max_attempts + 1):
++            self._limiters[provider.name].wait()
++            try:
++                return provider.describe(image_bytes)
++            except Exception as error:
++                kind, delay = classify_error(error)
++                if kind in ("exhausted", "fatal"):
++                    raise ProviderUnavailable(f"{kind}: {error}") from error
++                if kind == "bad_request":
++                    raise RuntimeError(f"bad request: {error}") from error
++                last_error = error
++                if attempt == self.max_attempts:
++                    break
++                wait = min(delay + 1 if delay else 2 ** attempt,
++                           self.max_wait)
++                logger.warning("%s %s (attempt %d/%d), waiting %.0fs",
++                               provider.name, kind, attempt,
++                               self.max_attempts, wait)
++                self.sleep(wait)
++        raise RuntimeError(f"{provider.name} failed: {last_error}")
++
++    def describe_page(self, image_bytes):
++        cached = self.cache.get(image_bytes)
++        if cached is not None:
++            return PageResult(cached["text"],
++                              "cached" if cached["text"] else "no_visual",
++                              cached.get("provider", ""))
++
++        for provider in self.available:
++            try:
++                text = self._call(provider, image_bytes).strip()
++            except ProviderUnavailable as error:
++                self._disabled[provider.name] = str(error)
++                logger.warning("Disabling %s for this run: %s",
++                               provider.name, error)
++                continue
++            except Exception as error:
++                logger.warning("%s gave up on this page: %s",
++                               provider.name, error)
++                continue
++
++            if text.lower().startswith(NO_VISUAL_MARKER) or not text:
++                text, status = "", "no_visual"
++            else:
++                status = "ok"
++            self.cache.put(image_bytes, text, provider.name)
++            return PageResult(text, status, provider.name)
++
++        return PageResult("", "failed", "")
++
++
++def create_visual_analyzer(cache_dir=None):
++    """Analyzer configured from environment variables (see build_default_providers)."""
++    cache_dir = cache_dir or os.getenv("VISUAL_CACHE_DIR",
++                                       "vectorstore/visual_cache")
++    return VisualAnalyzer(build_default_providers(), PageCache(cache_dir))
+diff --git a/app/pipeline.py b/app/pipeline.py
+index 0921421..3824679 100644
+--- a/app/pipeline.py
++++ b/app/pipeline.py
+@@ -2,8 +2,9 @@ import pymupdf
+ 
+ from app.ingestion.parser import parse_pdf
+ from app.ingestion.visual_analyzer import (
+-    create_gemini_client,
+-    analyze_page_image
++    IngestionReport,
++    create_visual_analyzer,
++    page_has_figures
+ )
+ from app.ingestion.chunker import (
+     create_documents,
+@@ -24,7 +25,8 @@ from app.retrieval.hybrid import (
+ )
+ 
+ 
+-def build_index(pdf_path, embeddings=None, use_visuals=True):
++def build_index(pdf_path, embeddings=None, use_visuals=True,
++                return_report=False, analyzer=None):
+     """
+     Ingest a PDF and return the FAISS vector store.
+     This is the single implementation of the ingestion
+@@ -71,15 +73,17 @@ def build_index(pdf_path, embeddings=None, use_visuals=True):
+     )
+ 
+     # ========================================================
+-    # 3. CREATE GEMINI CLIENT
++    # 3. VISUAL ANALYZER (cached, throttled, with fallbacks)
+     # ========================================================
+ 
+-    gemini_client = (
+-        create_gemini_client() if use_visuals else None
+-    )
++    report = IngestionReport()
++
++    if use_visuals and analyzer is None:
++        analyzer = create_visual_analyzer()
+ 
+-    print("✓ Gemini client initialized" if use_visuals
+-          else "Visual analysis disabled (text-only)")
++    if use_visuals and not analyzer.providers:
++        print("⚠ No vision provider configured (set GEMINI_API_KEY "
++              "and/or GROQ_API_KEY). Visual analysis will be skipped.")
+ 
+     # ========================================================
+     # 4. PROCESS VISUAL INFORMATION
+@@ -93,98 +97,57 @@ def build_index(pdf_path, embeddings=None, use_visuals=True):
+         pdf_path
+     )
+ 
+-    page_contents = []
++    report.total_pages = len(pdf_document)
+ 
+-    for page_index in range(
+-        len(pdf_document)
+-    ):
++    page_contents = []
+ 
+-        page = pdf_document[
+-            page_index
+-        ]
++    for page_index in range(len(pdf_document)):
+ 
++        page = pdf_document[page_index]
+         page_number = page_index + 1
+ 
+-        print(
+-            f"\nProcessing page "
+-            f"{page_number}/{len(pdf_document)}..."
+-        )
+-
+-        # ----------------------------------------------------
+-        # Text extracted by LlamaCloud
+-        # ----------------------------------------------------
+-
+-        parsed_page = parsed_pages[
+-            page_index
+-        ]
+-
+-        page_text = parsed_page.markdown
+-
+-        # ----------------------------------------------------
+-        # Detect images and drawings
+-        # ----------------------------------------------------
+-
+-        images = page.get_images(
+-            full=True
+-        )
+-
+-        drawings = page.get_drawings()
+-
+-        has_visuals = use_visuals and (
+-            len(images) > 0
+-            or len(drawings) > 0
+-        )
++        parsed_page = parsed_pages[page_index]
+ 
+         visual_description = ""
+ 
+-        # ----------------------------------------------------
+-        # Analyze visual information with Gemini
+-        # ----------------------------------------------------
+-
+-        if has_visuals:
+-
+-            pix = page.get_pixmap(
+-                matrix=pymupdf.Matrix(
+-                    2,
+-                    2
++        if use_visuals and page_has_figures(page):
++
++            pix = page.get_pixmap(matrix=pymupdf.Matrix(2, 2))
++            result = analyzer.describe_page(pix.tobytes("png"))
++
++            if result.status == "failed":
++                report.failed_pages.append(page_number)
++                print(f"Page {page_number}: ⚠ visual analysis FAILED "
++                      "(text only)")
++            else:
++                visual_description = result.text
++                if result.status == "ok":
++                    report.described += 1
++                elif result.status == "cached":
++                    report.cached += 1
++                else:
++                    report.no_visual += 1
++                key = result.provider or "none"
++                report.by_provider[key] = (
++                    report.by_provider.get(key, 0) + 1
+                 )
+-            )
+-
+-            image_bytes = pix.tobytes(
+-                "png"
+-            )
+-
+-            visual_description = (
+-                analyze_page_image(
+-                    gemini_client,
+-                    image_bytes
+-                )
+-            )
+-
+-            print(
+-                "✓ Visual analysis completed"
+-            )
+-
++                print(f"Page {page_number}: {result.status} "
++                      f"({result.provider or 'n/a'})")
+         else:
+-
+-            print(
+-                "No significant visuals detected"
+-            )
++            report.skipped_no_figures += 1
+ 
+         page_contents.append(
+             {
+                 "page_number": page_number,
+-                "text": page_text,
+-                "visual_description":
+-                    visual_description
++                "text": parsed_page.markdown,
++                "visual_description": visual_description
+             }
+         )
+ 
+     pdf_document.close()
+ 
+-    print(
+-        "\n✓ Visual processing completed"
+-    )
++    if use_visuals:
++        print("\n" + report.summary())
+ 
+     # ========================================================
+     # 5. CREATE DOCUMENTS
+@@ -230,6 +193,9 @@ def build_index(pdf_path, embeddings=None, use_visuals=True):
+     print("DOCUMENT PROCESSING COMPLETE")
+     print("========================================")
+ 
++    if return_report:
++        return vector_store, report
++
+     return vector_store
+ 
+ 
+@@ -251,13 +217,18 @@ def build_hybrid_retriever(vector_store, k=3):
+     )
+ 
+ 
+-def build_retrieval_pipeline(pdf_path):
++def build_retrieval_pipeline(pdf_path, return_report=False):
+     """
+-    Process an uploaded PDF and return the complete
+-    hybrid retriever. (Signature unchanged: used by
+-    streamlit_app.py.)
++    Process an uploaded PDF and return the complete hybrid retriever.
++    With return_report=True returns (retriever, IngestionReport) so the
++    caller can warn about pages whose visual analysis failed.
+     """
+ 
+-    vector_store = build_index(pdf_path)
++    vector_store, report = build_index(pdf_path, return_report=True)
++
++    retriever = build_hybrid_retriever(vector_store)
++
++    if return_report:
++        return retriever, report
+ 
+-    return build_hybrid_retriever(vector_store)
++    return retriever
+diff --git a/streamlit_app.py b/streamlit_app.py
+index b61cf8b..6e353de 100644
+--- a/streamlit_app.py
++++ b/streamlit_app.py
+@@ -269,9 +269,19 @@ with st.sidebar:
+                         "🔎 Building hybrid retrieval index"
+                     )
+ 
+-                    hybrid_retriever = (
++                    hybrid_retriever, ingestion_report = (
+                         build_retrieval_pipeline(
+-                            pdf_path
++                            pdf_path,
++                            return_report=True
++                        )
++                    )
++
++                    st.session_state.ingestion_warning = (
++                        None if ingestion_report.complete else (
++                            "Figure/table analysis was unavailable for "
++                            f"page(s) {ingestion_report.failed_pages} "
++                            "(API limits). Answers about those visuals "
++                            "may be incomplete."
+                         )
+                     )
+ 
+@@ -327,6 +337,9 @@ with st.sidebar:
+             unsafe_allow_html=True
+         )
+ 
++        if st.session_state.get("ingestion_warning"):
++            st.warning(st.session_state.ingestion_warning)
++
+     else:
+ 
+         st.caption(
+diff --git a/tests/test_visual_analyzer.py b/tests/test_visual_analyzer.py
+new file mode 100644
+index 0000000..b07d644
+--- /dev/null
++++ b/tests/test_visual_analyzer.py
+@@ -0,0 +1,179 @@
++import pytest
++
++from app.ingestion.visual_analyzer import (
++    IngestionReport, PageCache, RateLimiter, VisualAnalyzer,
++    classify_error, page_has_figures, parse_retry_delay,
++)
++
++
++class APIError(Exception):
++    def __init__(self, message, code=None):
++        super().__init__(message)
++        self.code = code
++
++
++class FakeProvider:
++    """Plays back a script of results/exceptions, one per call."""
++
++    def __init__(self, name, script, rpm=0):
++        self.name, self.script, self.rpm = name, list(script), rpm
++        self.calls = 0
++
++    def describe(self, image_bytes):
++        self.calls += 1
++        step = self.script.pop(0) if len(self.script) > 1 else self.script[0]
++        if isinstance(step, Exception):
++            raise step
++        return step
++
++
++def analyzer(*providers, cache=None):
++    sleeps = []
++    a = VisualAnalyzer(providers, cache=cache, sleep=sleeps.append,
++                       clock=lambda: 0.0)
++    return a, sleeps
++
++
++# --- error classification, using the real messages from the failed run ---
++
++def test_parse_retry_delay_formats():
++    assert parse_retry_delay("Please retry in 19.7s.") == pytest.approx(19.7)
++    assert parse_retry_delay("'retryDelay': '13463s'") == 13463
++    assert parse_retry_delay("retry in 3h44m23s") == 3 * 3600 + 44 * 60 + 23
++    assert parse_retry_delay("try again in 500ms") == pytest.approx(0.5)
++    assert parse_retry_delay("nothing useful") is None
++
++
++def test_classify_real_gemini_errors():
++    per_minute = APIError("429 RESOURCE_EXHAUSTED GenerateRequestsPerMinute"
++                          "PerProjectPerModel-FreeTier Please retry in 19.7s", 429)
++    per_day = APIError("429 RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProject"
++                       "PerModel-FreeTier 'retryDelay': '13463s'", 429)
++    assert classify_error(per_minute) == ("rate_limit", pytest.approx(19.7))
++    assert classify_error(per_day)[0] == "exhausted"
++    assert classify_error(APIError("503 UNAVAILABLE high demand", 503))[0] == "overloaded"
++    assert classify_error(APIError("404 NOT_FOUND model", 404))[0] == "fatal"
++    assert classify_error(APIError("400 API key not valid", 400))[0] == "fatal"
++    assert classify_error(APIError("400 INVALID_ARGUMENT image too large", 400))[0] == "bad_request"
++
++
++# --- throttling ---
++
++def test_rate_limiter_spaces_calls():
++    now, slept = [0.0], []
++    limiter = RateLimiter(5, clock=lambda: now[0],
++                          sleep=lambda s: (slept.append(s), now.__setitem__(0, now[0] + s)))
++    limiter.wait()            # first call: no wait
++    limiter.wait()            # second must wait 60/5 = 12s
++    assert slept == [pytest.approx(12.0)]
++
++
++# --- analyzer behaviour ---
++
++def test_success_is_cached_and_never_called_twice(tmp_path):
++    p = FakeProvider("gemini:a", ["A flowchart of the pipeline."])
++    a, _ = analyzer(p, cache=PageCache(str(tmp_path)))
++    first = a.describe_page(b"page1")
++    second = a.describe_page(b"page1")
++    assert first.status == "ok" and second.status == "cached"
++    assert second.text == "A flowchart of the pipeline." and p.calls == 1
++
++
++def test_overloaded_then_success_backs_off():
++    p = FakeProvider("g", [APIError("503 UNAVAILABLE", 503),
++                           APIError("503 UNAVAILABLE", 503), "described"])
++    a, sleeps = analyzer(p)
++    result = a.describe_page(b"x")
++    assert result.status == "ok" and p.calls == 3 and sleeps == [2, 4]
++
++
++def test_rate_limit_waits_for_server_hint():
++    p = FakeProvider("g", [APIError("429 RESOURCE_EXHAUSTED retry in 19.7s", 429),
++                           "ok text"])
++    a, sleeps = analyzer(p)
++    assert a.describe_page(b"x").status == "ok"
++    assert sleeps and sleeps[0] == pytest.approx(20.7)
++
++
++def test_daily_quota_disables_provider_and_falls_back():
++    gemini = FakeProvider("gemini", [APIError(
++        "429 GenerateRequestsPerDayPerProjectPerModel 'retryDelay': '13463s'", 429)])
++    groq = FakeProvider("groq", ["table of results"])
++    a, sleeps = analyzer(gemini, groq)
++    r1 = a.describe_page(b"p1")
++    r2 = a.describe_page(b"p2")
++    assert (r1.status, r1.provider) == ("ok", "groq")
++    assert gemini.calls == 1          # never retried, never touched again
++    assert r2.provider == "groq" and sleeps == []
++
++
++def test_all_providers_failing_returns_failed_not_exception():
++    p = FakeProvider("g", [APIError("503 UNAVAILABLE", 503)])
++    a, _ = analyzer(p)
++    assert a.describe_page(b"x").status == "failed"
++
++
++def test_bad_request_skips_page_but_keeps_provider():
++    p = FakeProvider("g", [APIError("400 INVALID_ARGUMENT too large", 400), "fine"])
++    a, _ = analyzer(p)
++    assert a.describe_page(b"bad").status == "failed"
++    assert a.describe_page(b"good").status == "ok"     # provider still enabled
++
++
++def test_no_visual_marker_becomes_empty_text():
++    p = FakeProvider("g", ["No significant visual information."])
++    a, _ = analyzer(p)
++    r = a.describe_page(b"x")
++    assert r.status == "no_visual" and r.text == ""
++
++
++def test_failed_pages_are_not_cached(tmp_path):
++    cache = PageCache(str(tmp_path))
++    bad = FakeProvider("g", [APIError("503 UNAVAILABLE", 503)])
++    a, _ = analyzer(bad, cache=cache)
++    assert a.describe_page(b"x").status == "failed"
++    assert cache.get(b"x") is None
++
++
++# --- report ---
++
++def test_report_complete_flag_and_summary():
++    r = IngestionReport(total_pages=10, described=2, cached=1, failed_pages=[4])
++    assert not r.complete and r.figure_pages == 4
++    assert "FAILED PAGES: [4]" in r.summary()
++    assert IngestionReport(total_pages=3, described=1).complete
++
++
++# --- page filter, on generated PDFs ---
++
++pymupdf = pytest.importorskip("pymupdf")
++
++
++def _pdf(draw):
++    doc = pymupdf.open()
++    page = doc.new_page()
++    draw(page)
++    return page
++
++
++def test_text_only_page_with_header_rule_is_not_a_figure():
++    def draw(page):
++        page.insert_text((72, 100), "Plain paragraph text. " * 5)
++        page.draw_line((72, 60), (500, 60))          # header rule
++    assert page_has_figures(_pdf(draw)) is False
++
++
++def test_large_diagram_is_detected():
++    def draw(page):
++        for i in range(4):
++            page.draw_rect(pymupdf.Rect(80 + i * 110, 200, 160 + i * 110, 300))
++        page.draw_line((160, 250), (190, 250))
++    assert page_has_figures(_pdf(draw)) is True
++
++
++def test_embedded_image_is_detected():
++    def draw(page):
++        pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 200, 150), False)
++        pix.clear_with(120)
++        page.insert_image(pymupdf.Rect(100, 200, 400, 420), pixmap=pix)
++    assert page_has_figures(_pdf(draw)) is True
+-- 
+2.43.0
+

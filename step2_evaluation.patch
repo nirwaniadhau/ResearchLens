@@ -1,0 +1,1102 @@
+From 1270935ce8605333ad770090b5c7b0ab25460484 Mon Sep 17 00:00:00 2001
+From: step2 <s@l>
+Date: Tue, 8 Dec 2026 03:21:44 +0000
+Subject: [PATCH] Add passage-level multi-paper evaluation: metrics with
+ bootstrap CI, runner, question drafting, tests
+
+---
+ README.md                                    |  37 +++-
+ app/evaluation/generate_questions.py         | 117 ++++++++++++
+ app/evaluation/metrics.py                    |  90 +++++++++
+ app/evaluation/passage_match.py              |  46 +++++
+ app/evaluation/run_eval.py                   | 185 +++++++++++++++++++
+ app/pipeline.py                              |  11 +-
+ data/{ => papers}/sample_paper_dlp.pdf       | Bin
+ evaluation_dataset.json => eval/dataset.json | 180 ++++++++++++------
+ main.py                                      |   6 +-
+ tests/__init__.py                            |   0
+ tests/test_eval_metrics.py                   |  56 ++++++
+ 11 files changed, 654 insertions(+), 74 deletions(-)
+ create mode 100644 app/evaluation/generate_questions.py
+ create mode 100644 app/evaluation/metrics.py
+ create mode 100644 app/evaluation/passage_match.py
+ create mode 100644 app/evaluation/run_eval.py
+ rename data/{ => papers}/sample_paper_dlp.pdf (100%)
+ rename evaluation_dataset.json => eval/dataset.json (65%)
+ create mode 100644 tests/__init__.py
+ create mode 100644 tests/test_eval_metrics.py
+
+diff --git a/README.md b/README.md
+index 856c838..66bafc2 100644
+--- a/README.md
++++ b/README.md
+@@ -164,7 +164,7 @@ When a user asks a question:
+ 
+ ResearchLens includes an evaluation dataset to compare the performance of different retrieval strategies.
+ 
+-The following results were recorded on 29 answerable evaluation queries written for a **single 10-page paper** (`data/sample_paper_dlp.pdf`). Relevance is judged at **page level**, so these numbers are indicative, not a general benchmark. A larger multi-paper, passage-level evaluation is planned.
++The following results were recorded on 29 answerable evaluation queries written for a **single 10-page paper** (`data/papers/sample_paper_dlp.pdf`). Relevance is judged at **page level**, so these numbers are indicative, not a general benchmark. A larger multi-paper, passage-level evaluation is planned.
+ 
+ | Retrieval Strategy   |  Recall\@1 | Recall\@3 |
+ | -------------------- | ---------: | --------: |
+@@ -172,6 +172,23 @@ The following results were recorded on 29 answerable evaluation queries written
+ | BM25                 |     58.62% |    89.66% |
+ | **Hybrid Retrieval** | **79.31%** |  **100%** |
+ 
++### Running the evaluation
++
++Relevance is judged at **passage level**: each question stores a verbatim `evidence` quote, and a retrieved chunk counts only if it contains that quote (robust to chunk-size changes).
++
++```
++# 1. Draft questions for a new paper, then review/edit them by hand
++python -m app.evaluation.generate_questions --paper data/papers/<paper>.pdf --n 12 --out eval/draft_<paper>.json
++
++# 2. Merge reviewed questions into eval/dataset.json, then run
++python -m app.evaluation.run_eval --dataset eval/dataset.json --papers-dir data/papers
++
++# Ablation without visual analysis (no Gemini needed)
++python -m app.evaluation.run_eval --no-visuals
++```
++
++Output: Hit@K, MRR with 95% bootstrap confidence intervals per strategy (FAISS / BM25 / hybrid), plus a breakdown by question type, saved to `eval/results_*.md`. Run unit tests with `pytest`.
++
+ ### Key Observations
+ 
+ - FAISS provides semantic retrieval based on contextual similarity.
+@@ -202,16 +219,22 @@ ResearchLens/
+ │   ├── generation/
+ │   │   └── llm.py               # prompt building + Groq call
+ │   ├── evaluation/
+-│   │   ├── retrieval_eval.py    # Recall@K
++│   │   ├── run_eval.py          # multi-paper retrieval evaluation
++│   │   ├── metrics.py           # Hit@K, Recall@K, MRR, bootstrap CI
++│   │   ├── passage_match.py     # passage-level relevance
++│   │   ├── generate_questions.py# LLM-drafted questions for review
++│   │   ├── retrieval_eval.py    # legacy page-level Recall@K
+ │   │   └── answer_eval.py       # lexical overlap + LLM judge
+ │   ├── pipeline.py              # ingestion -> retriever (shared)
+ │   └── main.py                  # optional FastAPI service
+ │
+ ├── data/
+-│   └── sample_paper_dlp.pdf     # paper used for the evaluation set
++│   └── papers/                  # PDFs used by the evaluation set
+ ├── .streamlit/config.toml
+ ├── .devcontainer/
+-├── evaluation_dataset.json
++├── eval/
++│   └── dataset.json             # evaluation questions
++├── tests/                       # unit tests (pytest)
+ ├── main.py                      # command-line interface
+ ├── streamlit_app.py             # web UI
+ ├── requirements.txt
+@@ -294,9 +317,9 @@ streamlit run streamlit_app.py
+ **Command line** (ingests the PDF once, saves the index, then chats):
+ 
+ ```
+-python main.py data/sample_paper_dlp.pdf
+-python main.py data/sample_paper_dlp.pdf --rebuild      # force re-ingestion
+-python main.py data/sample_paper_dlp.pdf --index-only   # build index, no chat
++python main.py data/papers/sample_paper_dlp.pdf
++python main.py data/papers/sample_paper_dlp.pdf --rebuild      # force re-ingestion
++python main.py data/papers/sample_paper_dlp.pdf --index-only   # build index, no chat
+ ```
+ 
+ **REST API** (needs an index from the CLI step above):
+diff --git a/app/evaluation/generate_questions.py b/app/evaluation/generate_questions.py
+new file mode 100644
+index 0000000..44bce69
+--- /dev/null
++++ b/app/evaluation/generate_questions.py
+@@ -0,0 +1,117 @@
++"""
++Draft evaluation questions from a paper with an LLM, then review by hand.
++
++    python -m app.evaluation.generate_questions \
++        --paper data/papers/attention.pdf --n 12 --out eval/draft_attention.json
++
++For each sampled passage the LLM writes a question, a short reference
++answer and a VERBATIM evidence quote. Drafts whose quote is not actually
++in the passage are discarded automatically. You then review the file:
++fix or delete weak questions, add 2-3 unanswerable ones, and merge into
++eval/dataset.json. Drafts are never used for results until reviewed.
++"""
++
++import argparse
++import json
++import os
++import random
++import re
++
++from app.evaluation.passage_match import coverage
++
++TYPES = ("conceptual", "numerical", "method", "comparison")
++
++PROMPT = """You are building an evaluation set for a research-paper QA system.
++
++From the PASSAGE below write ONE question that can be answered only from this
++passage (no outside knowledge, no 'according to the passage' wording).
++
++Return ONLY JSON:
++{{"question": "...",
++  "ground_truth": "short correct answer",
++  "evidence": "ONE sentence copied word-for-word from the passage that answers it",
++  "question_type": "one of: conceptual, numerical, method, comparison"}}
++
++Prefer a {qtype} question.
++
++PASSAGE:
++{passage}
++"""
++
++
++def parse_json(text):
++    match = re.search(r"\{.*\}", text, re.S)
++    return json.loads(match.group(0)) if match else None
++
++
++def draft_for_chunk(client, chunk_text, qtype, model):
++    resp = client.chat.completions.create(
++        model=model,
++        messages=[{"role": "user",
++                   "content": PROMPT.format(passage=chunk_text, qtype=qtype)}],
++        temperature=0.3,
++    )
++    try:
++        data = parse_json(resp.choices[0].message.content)
++    except (ValueError, TypeError):
++        return None
++    if not data or not all(k in data for k in
++                           ("question", "ground_truth", "evidence")):
++        return None
++    # Reject paraphrased evidence: the quote must really be in the passage.
++    if coverage(chunk_text, data["evidence"]) < 0.9:
++        return None
++    return data
++
++
++def main():
++    ap = argparse.ArgumentParser()
++    ap.add_argument("--paper", required=True)
++    ap.add_argument("--n", type=int, default=12)
++    ap.add_argument("--out", required=True)
++    ap.add_argument("--model", default="openai/gpt-oss-120b")
++    ap.add_argument("--seed", type=int, default=0)
++    args = ap.parse_args()
++
++    from dotenv import load_dotenv
++    load_dotenv()
++    from app.generation.llm import create_groq_client
++    from app.pipeline import build_index
++    from app.retrieval.embeddings import create_embedding_model
++
++    store = build_index(args.paper, embeddings=create_embedding_model(),
++                        use_visuals=False)
++    chunks = [d for d in store.docstore._dict.values()
++              if len(d.page_content) > 400]
++    random.Random(args.seed).shuffle(chunks)
++
++    client = create_groq_client()
++    paper = os.path.basename(args.paper)
++    stem = os.path.splitext(paper)[0]
++    drafts = []
++
++    for chunk in chunks:
++        if len(drafts) >= args.n:
++            break
++        qtype = TYPES[len(drafts) % len(TYPES)]
++        data = draft_for_chunk(client, chunk.page_content, qtype, args.model)
++        if data is None:
++            continue
++        drafts.append({
++            "id": f"{stem}-{len(drafts)+1:02d}",
++            "paper": paper,
++            "question": data["question"],
++            "ground_truth": data["ground_truth"],
++            "evidence": [data["evidence"]],
++            "question_type": data.get("question_type", qtype),
++            "answerable": True,
++            "reviewed": False,
++        })
++
++    with open(args.out, "w", encoding="utf-8") as f:
++        json.dump(drafts, f, indent=2, ensure_ascii=False)
++    print(f"Wrote {len(drafts)} drafts to {args.out}. Review before use.")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/app/evaluation/metrics.py b/app/evaluation/metrics.py
+new file mode 100644
+index 0000000..7a37996
+--- /dev/null
++++ b/app/evaluation/metrics.py
+@@ -0,0 +1,90 @@
++"""
++Retrieval metrics, bootstrap confidence intervals and a results table.
++Pure Python (no heavy dependencies) so it is easy to unit test.
++"""
++
++import random
++
++
++def score_question(covered_per_rank, n_evidence, ks):
++    """
++    Score one question.
++
++    covered_per_rank: for each retrieved chunk (in rank order), the set of
++                      evidence indices that chunk contains.
++    n_evidence:       number of evidence passages for the question.
++    Returns {"hit": {k: 0/1}, "recall": {k: float}, "rr": float, ...}.
++    """
++    hit, recall = {}, {}
++    first_rank = None
++    seen = set()
++    cumulative = []
++
++    for rank, found in enumerate(covered_per_rank, start=1):
++        if found and first_rank is None:
++            first_rank = rank
++        seen = seen | set(found)
++        cumulative.append(seen)
++
++    for k in ks:
++        covered = cumulative[min(k, len(cumulative)) - 1] if cumulative else set()
++        hit[k] = 1 if covered else 0
++        recall[k] = len(covered) / n_evidence if n_evidence else 0.0
++
++    return {
++        "hit": hit,
++        "recall": recall,
++        "rr": 1.0 / first_rank if first_rank else 0.0,
++        "first_rank": first_rank,
++    }
++
++
++def mean(values):
++    values = list(values)
++    return sum(values) / len(values) if values else 0.0
++
++
++def bootstrap_ci(values, n_resamples=2000, alpha=0.05, seed=0):
++    """Percentile bootstrap CI for the mean."""
++    values = list(values)
++    if not values:
++        return (0.0, 0.0)
++    rng = random.Random(seed)
++    n = len(values)
++    means = sorted(
++        mean(rng.choices(values, k=n)) for _ in range(n_resamples)
++    )
++    lo = means[int((alpha / 2) * n_resamples)]
++    hi = means[int((1 - alpha / 2) * n_resamples) - 1]
++    return (lo, hi)
++
++
++def aggregate(question_scores, ks):
++    """
++    question_scores: list of score_question() dicts.
++    Returns {metric_name: (mean, ci_low, ci_high)}.
++    """
++    out = {}
++    for k in ks:
++        for name, key in (("Hit@%d" % k, "hit"), ("Recall@%d" % k, "recall")):
++            vals = [s[key][k] for s in question_scores]
++            out[name] = (mean(vals), *bootstrap_ci(vals))
++    rr = [s["rr"] for s in question_scores]
++    out["MRR"] = (mean(rr), *bootstrap_ci(rr))
++    return out
++
++
++def markdown_table(results_by_strategy, metric_names):
++    """results_by_strategy: {strategy: {metric: (m, lo, hi)}}."""
++    header = "| Strategy | " + " | ".join(metric_names) + " |"
++    sep = "|---|" + "---|" * len(metric_names)
++    rows = []
++    for strategy, metrics in results_by_strategy.items():
++        cells = []
++        for name in metric_names:
++            m, lo, hi = metrics[name]
++            cells.append(f"{m*100:.1f}% ({lo*100:.0f}-{hi*100:.0f})"
++                         if name != "MRR"
++                         else f"{m:.3f} ({lo:.2f}-{hi:.2f})")
++        rows.append(f"| {strategy} | " + " | ".join(cells) + " |")
++    return "\n".join([header, sep] + rows)
+diff --git a/app/evaluation/passage_match.py b/app/evaluation/passage_match.py
+new file mode 100644
+index 0000000..c0659a2
+--- /dev/null
++++ b/app/evaluation/passage_match.py
+@@ -0,0 +1,46 @@
++"""
++Passage-level relevance.
++
++A retrieved chunk is "relevant" to a question if it contains the
++question's evidence quote. Matching uses word shingles after
++normalisation, so it survives line breaks, markdown formatting and
++small OCR differences, and it does not depend on chunk size.
++"""
++
++import re
++
++
++def normalize(text):
++    text = text.lower()
++    text = re.sub(r"[^a-z0-9%.\s-]", " ", text)
++    return re.sub(r"\s+", " ", text).strip()
++
++
++def _shingles(words, n):
++    if len(words) < n:
++        return {tuple(words)} if words else set()
++    return {tuple(words[i:i + n]) for i in range(len(words) - n + 1)}
++
++
++def coverage(chunk_text, evidence, n=3):
++    """Fraction of the evidence's word n-grams that appear in the chunk."""
++    ev = _shingles(normalize(evidence).split(), n)
++    if not ev:
++        return 0.0
++    ch = _shingles(normalize(chunk_text).split(), n)
++    return len(ev & ch) / len(ev)
++
++
++def is_relevant(chunk_text, evidence_list, threshold=0.7):
++    """True if the chunk contains any of the evidence passages."""
++    return any(
++        coverage(chunk_text, ev) >= threshold for ev in evidence_list
++    )
++
++
++def covered_evidence(chunk_text, evidence_list, threshold=0.7):
++    """Indices of evidence passages found in this chunk."""
++    return {
++        i for i, ev in enumerate(evidence_list)
++        if coverage(chunk_text, ev) >= threshold
++    }
+diff --git a/app/evaluation/run_eval.py b/app/evaluation/run_eval.py
+new file mode 100644
+index 0000000..2755ba2
+--- /dev/null
++++ b/app/evaluation/run_eval.py
+@@ -0,0 +1,185 @@
++"""
++Run the retrieval evaluation across papers and strategies.
++
++    python -m app.evaluation.run_eval \
++        --dataset eval/dataset.json --papers-dir data/papers
++
++Dataset format (list of objects):
++    {
++      "id": "p1-03",
++      "paper": "attention.pdf",              # file inside --papers-dir
++      "question": "...",
++      "ground_truth": "...",                 # short reference answer
++      "evidence": ["verbatim sentence from the paper", ...],
++      "question_type": "numerical",          # conceptual / numerical / method / ...
++      "answerable": true
++    }
++Legacy questions with only "relevant_pages" still work (page-level).
++Unanswerable questions are skipped for retrieval metrics.
++"""
++
++import argparse
++import json
++import os
++from collections import defaultdict
++
++from app.evaluation.metrics import (
++    aggregate, bootstrap_ci, markdown_table, mean, score_question
++)
++from app.evaluation.passage_match import covered_evidence
++
++MAX_K = 10
++STRATEGIES = ("faiss", "bm25", "hybrid")
++
++
++def load_dataset(path):
++    with open(path, encoding="utf-8") as f:
++        return json.load(f)
++
++
++def covered_sets(docs, item, threshold):
++    """Per-rank sets of covered evidence indices (or relevant pages)."""
++    evidence = item.get("evidence")
++    if evidence:
++        return [covered_evidence(d.page_content, evidence, threshold)
++                for d in docs], len(evidence)
++    pages = list(item.get("relevant_pages", []))  # legacy, page-level
++    return [
++        {pages.index(d.metadata.get("page"))}
++        if d.metadata.get("page") in pages else set()
++        for d in docs
++    ], len(pages)
++
++
++def get_vector_store(paper_path, cache_dir, use_visuals, embeddings):
++    """Build (or load from cache) the FAISS index for one paper."""
++    from app.pipeline import build_index
++    from app.retrieval.faiss_store import (
++        load_faiss_store, save_faiss_store
++    )
++
++    stem = os.path.splitext(os.path.basename(paper_path))[0]
++    variant = "mm" if use_visuals else "text"
++    path = os.path.join(cache_dir, f"{stem}_{variant}")
++
++    store = load_faiss_store(path, embeddings)
++    if store is None:
++        store = build_index(
++            paper_path, embeddings=embeddings, use_visuals=use_visuals
++        )
++        save_faiss_store(store, path)
++    return store
++
++
++def make_retrievers(store, k=MAX_K):
++    from app.retrieval.bm25 import create_bm25_retriever
++    from app.retrieval.hybrid import create_hybrid_retriever
++
++    bm25 = create_bm25_retriever(store, k=k)
++    return {
++        "faiss": store.as_retriever(search_kwargs={"k": k}),
++        "bm25": bm25,
++        "hybrid": create_hybrid_retriever(store, bm25, k=k),
++    }
++
++
++def evaluate(dataset, papers_dir, cache_dir, use_visuals, ks, threshold):
++    from app.retrieval.embeddings import create_embedding_model
++
++    embeddings = create_embedding_model()
++    by_paper = defaultdict(list)
++    for item in dataset:
++        if item.get("answerable", True) and (
++            item.get("evidence") or item.get("relevant_pages")
++        ):
++            by_paper[item.get("paper", "")].append(item)
++
++    per_strategy = {s: [] for s in STRATEGIES}   # question score dicts
++    detail = []
++
++    for paper, items in by_paper.items():
++        path = os.path.join(papers_dir, paper)
++        print(f"\n== {paper}: {len(items)} questions")
++        store = get_vector_store(path, cache_dir, use_visuals, embeddings)
++        retrievers = make_retrievers(store)
++
++        for item in items:
++            row = {"id": item["id"], "paper": paper,
++                   "type": item.get("question_type", "unknown")}
++            for name, retriever in retrievers.items():
++                docs = retriever.invoke(item["question"])[:MAX_K]
++                covered, n_ev = covered_sets(docs, item, threshold)
++                sc = score_question(covered, n_ev, ks)
++                sc["type"] = row["type"]
++                per_strategy[name].append(sc)
++                row[name] = {"first_rank": sc["first_rank"],
++                             "rr": sc["rr"]}
++            detail.append(row)
++
++    return per_strategy, detail
++
++
++def by_type_table(per_strategy, ks):
++    kk = ks[0] if 1 not in ks else 1
++    lines = ["| Question type | n | " +
++             " | ".join(f"{s} Hit@{kk}" for s in STRATEGIES) + " |",
++             "|---|---|" + "---|" * len(STRATEGIES)]
++    types = sorted({q["type"] for q in per_strategy["hybrid"]})
++    for t in types:
++        cells = []
++        n = 0
++        for s in STRATEGIES:
++            qs = [q for q in per_strategy[s] if q["type"] == t]
++            n = len(qs)
++            cells.append(f"{mean(q['hit'][kk] for q in qs)*100:.0f}%")
++        lines.append(f"| {t} | {n} | " + " | ".join(cells) + " |")
++    return "\n".join(lines)
++
++
++def main():
++    ap = argparse.ArgumentParser()
++    ap.add_argument("--dataset", default="eval/dataset.json")
++    ap.add_argument("--papers-dir", default="data/papers")
++    ap.add_argument("--cache-dir", default="vectorstore/eval")
++    ap.add_argument("--no-visuals", action="store_true",
++                    help="Text-only ingestion (ablation: no Gemini)")
++    ap.add_argument("--ks", type=int, nargs="+", default=[1, 3, 5])
++    ap.add_argument("--threshold", type=float, default=0.7)
++    ap.add_argument("--out", default="eval/results")
++    args = ap.parse_args()
++
++    from dotenv import load_dotenv
++    load_dotenv()
++
++    dataset = load_dataset(args.dataset)
++    per_strategy, detail = evaluate(
++        dataset, args.papers_dir, args.cache_dir,
++        not args.no_visuals, args.ks, args.threshold
++    )
++
++    metric_names = [f"Hit@{k}" for k in args.ks] + ["MRR"]
++    agg = {s: aggregate(q, args.ks) for s, q in per_strategy.items()}
++    n_q = len(per_strategy["hybrid"])
++    n_papers = len({d["paper"] for d in detail})
++    mode = "text-only" if args.no_visuals else "text + visuals"
++
++    report = [
++        f"# Retrieval evaluation ({mode})",
++        f"{n_q} answerable questions, {n_papers} paper(s). "
++        "Passage-level relevance. Values are mean (95% bootstrap CI).",
++        "", markdown_table(agg, metric_names), "",
++        "## By question type", "", by_type_table(per_strategy, args.ks),
++    ]
++    text = "\n".join(report)
++    print("\n" + text)
++
++    os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
++    tag = "text" if args.no_visuals else "mm"
++    with open(f"{args.out}_{tag}.md", "w", encoding="utf-8") as f:
++        f.write(text + "\n")
++    with open(f"{args.out}_{tag}.json", "w", encoding="utf-8") as f:
++        json.dump(detail, f, indent=2)
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/app/pipeline.py b/app/pipeline.py
+index 853f764..0921421 100644
+--- a/app/pipeline.py
++++ b/app/pipeline.py
+@@ -24,7 +24,7 @@ from app.retrieval.hybrid import (
+ )
+ 
+ 
+-def build_index(pdf_path, embeddings=None):
++def build_index(pdf_path, embeddings=None, use_visuals=True):
+     """
+     Ingest a PDF and return the FAISS vector store.
+     This is the single implementation of the ingestion
+@@ -74,9 +74,12 @@ def build_index(pdf_path, embeddings=None):
+     # 3. CREATE GEMINI CLIENT
+     # ========================================================
+ 
+-    gemini_client = create_gemini_client()
++    gemini_client = (
++        create_gemini_client() if use_visuals else None
++    )
+ 
+-    print("✓ Gemini client initialized")
++    print("✓ Gemini client initialized" if use_visuals
++          else "Visual analysis disabled (text-only)")
+ 
+     # ========================================================
+     # 4. PROCESS VISUAL INFORMATION
+@@ -127,7 +130,7 @@ def build_index(pdf_path, embeddings=None):
+ 
+         drawings = page.get_drawings()
+ 
+-        has_visuals = (
++        has_visuals = use_visuals and (
+             len(images) > 0
+             or len(drawings) > 0
+         )
+diff --git a/data/sample_paper_dlp.pdf b/data/papers/sample_paper_dlp.pdf
+similarity index 100%
+rename from data/sample_paper_dlp.pdf
+rename to data/papers/sample_paper_dlp.pdf
+diff --git a/evaluation_dataset.json b/eval/dataset.json
+similarity index 65%
+rename from evaluation_dataset.json
+rename to eval/dataset.json
+index 9550f4e..3fabb4b 100644
+--- a/evaluation_dataset.json
++++ b/eval/dataset.json
+@@ -1,16 +1,18 @@
+ [
+   {
+-    "id": 1,
++    "id": "dlp-01",
+     "question": "What is the main goal of the proposed Image-Based Data Loss Prevention framework?",
+     "ground_truth": "To detect both visible sensitive-information leakage and hidden data theft through steganography in unstructured digital images.",
+     "relevant_pages": [
+       1,
+       2
+     ],
+-    "question_type": "conceptual"
++    "question_type": "conceptual",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 2,
++    "id": "dlp-02",
+     "question": "What validation accuracy did the EfficientNetV2-S steganalysis model achieve?",
+     "ground_truth": "78.40% validation accuracy on the five-class steganalysis task.",
+     "relevant_pages": [
+@@ -18,10 +20,12 @@
+       8,
+       10
+     ],
+-    "question_type": "numerical"
++    "question_type": "numerical",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 3,
++    "id": "dlp-03",
+     "question": "Which five classes are used in the steganalysis classification task?",
+     "ground_truth": "Clean, LSB, PVD, DCT, and FFT.",
+     "relevant_pages": [
+@@ -29,253 +33,309 @@
+       6,
+       8
+     ],
+-    "question_type": "factual"
++    "question_type": "factual",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 4,
++    "id": "dlp-04",
+     "question": "What OCR engine is used in the proposed framework?",
+     "ground_truth": "Tesseract OCR via pytesseract.",
+     "relevant_pages": [
+       5
+     ],
+-    "question_type": "factual"
++    "question_type": "factual",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 5,
++    "id": "dlp-05",
+     "question": "Which deep learning architecture is used for steganalysis?",
+     "ground_truth": "EfficientNetV2-S with ImageNet-pretrained weights.",
+     "relevant_pages": [
+       1,
+       6
+     ],
+-    "question_type": "factual"
++    "question_type": "factual",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 6,
++    "id": "dlp-06",
+     "question": "Which steganographic techniques are explicitly supported?",
+     "ground_truth": "LSB, PVD, DCT, and FFT.",
+     "relevant_pages": [
+       2,
+       4
+     ],
+-    "question_type": "factual"
++    "question_type": "factual",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 7,
++    "id": "dlp-07",
+     "question": "What statistical test provides supplementary evidence for LSB-based concealment?",
+     "ground_truth": "A chi-square statistical test.",
+     "relevant_pages": [
+       6,
+       8
+     ],
+-    "question_type": "factual"
++    "question_type": "factual",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 8,
++    "id": "dlp-08",
+     "question": "What three components are combined in the unified confidence score?",
+     "ground_truth": "Regex score, NLP score, and OCR score.",
+     "relevant_pages": [
+       6
+     ],
+-    "question_type": "conceptual"
++    "question_type": "conceptual",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 9,
++    "id": "dlp-09",
+     "question": "What is the formula for the unified confidence score?",
+     "ground_truth": "unified_score = 0.50 × regex_score + 0.35 × nlp_score + 0.15 × ocr_score.",
+     "relevant_pages": [
+       6
+     ],
+-    "question_type": "numerical"
++    "question_type": "numerical",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 10,
++    "id": "dlp-10",
+     "question": "What risk category is assigned to a unified score of 0.85 or higher?",
+     "ground_truth": "CRITICAL.",
+     "relevant_pages": [
+       6
+     ],
+-    "question_type": "numerical"
++    "question_type": "numerical",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 11,
++    "id": "dlp-11",
+     "question": "What risk category is assigned when the score is below 0.30?",
+     "ground_truth": "REVIEW.",
+     "relevant_pages": [
+       6
+     ],
+-    "question_type": "numerical"
++    "question_type": "numerical",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 12,
++    "id": "dlp-12",
+     "question": "How many sensitive-information categories does the implemented DLP detector support?",
+     "ground_truth": "Fourteen categories.",
+     "relevant_pages": [
+       5
+     ],
+-    "question_type": "numerical"
++    "question_type": "numerical",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 13,
++    "id": "dlp-13",
+     "question": "What Tesseract confidence threshold is used to discard low-confidence words?",
+     "ground_truth": "Words below a confidence score of 60 on a 0–100 scale are discarded.",
+     "relevant_pages": [
+       5
+     ],
+-    "question_type": "numerical"
++    "question_type": "numerical",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 14,
++    "id": "dlp-14",
+     "question": "What image size is used as the model input for steganalysis?",
+     "ground_truth": "256 × 256 RGB.",
+     "relevant_pages": [
+       6,
+       8
+     ],
+-    "question_type": "numerical"
++    "question_type": "numerical",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 15,
++    "id": "dlp-15",
+     "question": "What F1 score did the Clean class achieve?",
+     "ground_truth": "0.985.",
+     "relevant_pages": [
+       9
+     ],
+-    "question_type": "numerical"
++    "question_type": "numerical",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 16,
++    "id": "dlp-16",
+     "question": "What F1 score did the DCT class achieve?",
+     "ground_truth": "0.435.",
+     "relevant_pages": [
+       9
+     ],
+-    "question_type": "numerical"
++    "question_type": "numerical",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 17,
++    "id": "dlp-17",
+     "question": "What F1 score did the PVD class achieve?",
+     "ground_truth": "0.557.",
+     "relevant_pages": [
+       9
+     ],
+-    "question_type": "numerical"
++    "question_type": "numerical",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 18,
++    "id": "dlp-18",
+     "question": "Which steganalysis classes had the highest reported F1 scores?",
+     "ground_truth": "Clean (0.985), LSB (0.866), and FFT (0.862).",
+     "relevant_pages": [
+       9
+     ],
+-    "question_type": "comparative"
++    "question_type": "comparative",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 19,
++    "id": "dlp-19",
+     "question": "Which steganalysis classes had comparatively lower F1 scores?",
+     "ground_truth": "PVD (0.557) and DCT (0.435).",
+     "relevant_pages": [
+       9
+     ],
+-    "question_type": "comparative"
++    "question_type": "comparative",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 20,
++    "id": "dlp-20",
+     "question": "What was the average confidence across the five visible-information evaluation categories?",
+     "ground_truth": "0.782.",
+     "relevant_pages": [
+       7
+     ],
+-    "question_type": "numerical"
++    "question_type": "numerical",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 21,
++    "id": "dlp-21",
+     "question": "Which visible-information category had the highest reported confidence?",
+     "ground_truth": "Driving license, with 0.90 confidence.",
+     "relevant_pages": [
+       7
+     ],
+-    "question_type": "factual"
++    "question_type": "factual",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 22,
++    "id": "dlp-22",
+     "question": "How many of the five reported evaluation cases were classified as Critical risk?",
+     "ground_truth": "Four cases.",
+     "relevant_pages": [
+       8
+     ],
+-    "question_type": "numerical"
++    "question_type": "numerical",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 23,
++    "id": "dlp-23",
+     "question": "What percentage of the reported evaluation cases were Critical risk?",
+     "ground_truth": "80%.",
+     "relevant_pages": [
+       8
+     ],
+-    "question_type": "numerical"
++    "question_type": "numerical",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 24,
++    "id": "dlp-24",
+     "question": "Which image category had the largest number of reported sensitive findings?",
+     "ground_truth": "Internal system screenshot, with 10 findings.",
+     "relevant_pages": [
+       8
+     ],
+-    "question_type": "factual"
++    "question_type": "factual",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 25,
++    "id": "dlp-25",
+     "question": "How does the proposed framework differ from an OCR/NLP-oriented pipeline regarding hidden-information detection?",
+     "ground_truth": "The proposed framework supports hidden-information detection and LSB/PVD/DCT/FFT classification plus LSB statistical analysis; the OCR/NLP-oriented pipeline does not.",
+     "relevant_pages": [
+       9
+     ],
+-    "question_type": "comparative"
++    "question_type": "comparative",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 26,
++    "id": "dlp-26",
+     "question": "What happens when sensitive regions are detected and redaction is selected?",
+     "ground_truth": "The detected regions are obscured to produce a privacy-preserving image, using OCR word-level bounding boxes for localization.",
+     "relevant_pages": [
+       6,
+       9
+     ],
+-    "question_type": "conceptual"
++    "question_type": "conceptual",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 27,
++    "id": "dlp-27",
+     "question": "What encryption mechanism is used by default for the generated report?",
+     "ground_truth": "Fernet symmetric encryption, described as AES-128-CBC with HMAC-SHA256 authentication.",
+     "relevant_pages": [
+       6
+     ],
+-    "question_type": "factual"
++    "question_type": "factual",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 28,
++    "id": "dlp-28",
+     "question": "What two major evaluation limitations does the paper acknowledge?",
+     "ground_truth": "The visible-information experiment uses a small sample, and a stronger evaluation would require ground-truth annotated data, class-wise precision/recall/F1, confusion matrices, and controlled baseline comparisons.",
+     "relevant_pages": [
+       10
+     ],
+-    "question_type": "conceptual"
++    "question_type": "conceptual",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 29,
++    "id": "dlp-29",
+     "question": "What future work is identified for improving steganalysis?",
+     "ground_truth": "Improving detection accuracy for adaptive embedding methods, particularly PVD and DCT.",
+     "relevant_pages": [
+       9,
+       10
+     ],
+-    "question_type": "future-work"
++    "question_type": "future-work",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": true
+   },
+   {
+-    "id": 30,
++    "id": "dlp-30",
+     "question": "What was the total development cost of the proposed DLP framework?",
+     "ground_truth": "The paper does not report a development cost.",
+     "relevant_pages": [],
+-    "question_type": "unanswerable"
++    "question_type": "unanswerable",
++    "paper": "sample_paper_dlp.pdf",
++    "answerable": false
+   }
+ ]
+\ No newline at end of file
+diff --git a/main.py b/main.py
+index ab26887..0755b79 100644
+--- a/main.py
++++ b/main.py
+@@ -2,9 +2,9 @@
+ ResearchLens command-line interface.
+ 
+ Usage:
+-    python main.py data/sample_paper_dlp.pdf            # ingest (if needed) and chat
+-    python main.py data/sample_paper_dlp.pdf --rebuild  # force re-ingestion
+-    python main.py --index-only data/sample_paper_dlp.pdf  # build index, no chat
++    python main.py data/papers/sample_paper_dlp.pdf            # ingest (if needed) and chat
++    python main.py data/papers/sample_paper_dlp.pdf --rebuild  # force re-ingestion
++    python main.py --index-only data/papers/sample_paper_dlp.pdf  # build index, no chat
+ 
+ The FAISS index is saved to FAISS_PATH so the FastAPI service
+ (app/main.py) can load it without re-ingesting.
+diff --git a/tests/__init__.py b/tests/__init__.py
+new file mode 100644
+index 0000000..e69de29
+diff --git a/tests/test_eval_metrics.py b/tests/test_eval_metrics.py
+new file mode 100644
+index 0000000..2a2239a
+--- /dev/null
++++ b/tests/test_eval_metrics.py
+@@ -0,0 +1,56 @@
++from app.evaluation.metrics import (
++    aggregate, bootstrap_ci, score_question
++)
++from app.evaluation.passage_match import coverage, is_relevant
++
++EVIDENCE = "The model achieved 78.40% validation accuracy on the five-class task."
++
++
++def test_coverage_exact_and_unrelated():
++    assert coverage("x " + EVIDENCE + " y", EVIDENCE) == 1.0
++    assert coverage("completely different text about cats", EVIDENCE) == 0.0
++
++
++def test_match_survives_formatting_and_linebreaks():
++    messy = "The model achieved\n**78.40%** validation accuracy on the\nfive-class task."
++    assert is_relevant(messy, [EVIDENCE])
++
++
++def test_match_survives_chunk_boundary_overlap():
++    # evidence split across a boundary but fully present in an overlapping chunk
++    chunk = "before text. " + EVIDENCE + " after text."
++    assert is_relevant(chunk, [EVIDENCE])
++
++
++def test_score_rank_and_mrr():
++    s = score_question([set(), {0}, set()], n_evidence=1, ks=[1, 3])
++    assert s["hit"] == {1: 0, 3: 1}
++    assert s["rr"] == 0.5 and s["first_rank"] == 2
++
++
++def test_recall_counts_multiple_evidence():
++    s = score_question([{0}, set(), {1}], n_evidence=2, ks=[1, 3])
++    assert s["recall"][1] == 0.5 and s["recall"][3] == 1.0
++
++
++def test_no_hit_gives_zero():
++    s = score_question([set(), set()], n_evidence=1, ks=[1, 3])
++    assert s["rr"] == 0.0 and s["hit"][3] == 0
++
++
++def test_fewer_results_than_k_is_safe():
++    s = score_question([{0}], n_evidence=1, ks=[5])
++    assert s["hit"][5] == 1
++
++
++def test_bootstrap_ci_contains_mean_and_is_deterministic():
++    vals = [1, 0, 1, 1, 0, 1, 1, 1, 0, 1]
++    lo, hi = bootstrap_ci(vals)
++    assert lo <= sum(vals) / len(vals) <= hi
++    assert (lo, hi) == bootstrap_ci(vals)
++
++
++def test_aggregate_shapes():
++    qs = [score_question([{0}], 1, [1, 3]), score_question([set()], 1, [1, 3])]
++    agg = aggregate(qs, [1, 3])
++    assert agg["Hit@1"][0] == 0.5 and "MRR" in agg
+-- 
+2.43.0
+

@@ -25,7 +25,9 @@ Users can upload a research paper, ask questions about its methodology, findings
 - Parses research papers using LlamaCloud.
 - Extracts page-level text and Markdown content.
 - Uses PyMuPDF to detect images and vector drawings.
-- Integrates Google Gemini for visual analysis of meaningful figures, diagrams, and charts.
+- Analyses only pages that contain real figures, diagrams or tables (not every page that has a header rule).
+- Uses vision models through a provider chain (Gemini, then Groq vision, then text-only), with a per-page disk cache, rate-limit throttling and retry/back-off that honours the API's own retry hints.
+- Reports which pages failed visual analysis instead of hiding it; the web app shows a warning and the evaluation refuses to cache an incomplete "multimodal" index.
 - Combines extracted text and visual descriptions into structured documents.
 
 ### 🧩 2. Intelligent Document Chunking
@@ -219,7 +221,7 @@ ResearchLens/
 ├── app/
 │   ├── ingestion/
 │   │   ├── parser.py            # LlamaCloud PDF parsing
-│   │   ├── visual_analyzer.py   # Gemini page-visual analysis
+│   │   ├── visual_analyzer.py   # cached, throttled vision calls + fallbacks
 │   │   └── chunker.py           # page documents + chunking
 │   ├── retrieval/
 │   │   ├── embeddings.py        # Sentence Transformers
@@ -319,6 +321,10 @@ GROQ_API_KEY=your_groq_api_key
 
 **Important:** Never commit your `.env` file or expose your API credentials publicly.
 
+### Optional: vision provider settings
+
+Visual analysis is configured through environment variables (see `.env.example`): `GEMINI_API_KEY`, `GEMINI_MODELS` (comma-separated, each model has its own free quota), `GEMINI_RPM`, `GROQ_VISION_MODEL` (or `off`), `GROQ_VISION_RPM`, `VISUAL_CACHE_DIR`. With no keys set, ingestion still works as text-only.
+
 ### 5. Run the Application
 
 **Web app (Streamlit):**
@@ -361,7 +367,6 @@ After uploading a research paper, users can ask questions such as:
 
 ## 🔮 Future Improvements
 
-- Fault-tolerant multimodal ingestion with improved API retry and fallback handling.
 - Cross-encoder reranking to improve retrieval relevance.
 - More comprehensive RAG evaluation using faithfulness and answer-relevance metrics.
 - Clickable citations with supporting PDF page previews.
@@ -373,7 +378,7 @@ After uploading a research paper, users can ask questions such as:
 
 ## ⚠️ Current Limitations
 
-- Document parsing and visual analysis depend on external API availability and quotas.
+- Document parsing and visual analysis depend on external API availability and quotas. Free vision tiers are small (one tested Gemini model allowed 5 requests/min and 20/day), so large documents may fall back to text-only for some pages; the app reports when this happens. Figure-page detection is a size heuristic and can miss small figures.
 - Processing large documents may take longer depending on document complexity and API response times.
 - Visual understanding may be limited for complex diagrams or low-quality scanned pages.
 - LLM-generated responses should be verified against the original research paper.

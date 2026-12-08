@@ -51,8 +51,15 @@ def covered_sets(docs, item, threshold):
     ], len(pages)
 
 
-def get_vector_store(paper_path, cache_dir, use_visuals, embeddings):
-    """Build (or load from cache) the FAISS index for one paper."""
+def get_vector_store(paper_path, cache_dir, use_visuals, embeddings,
+                     allow_partial=False):
+    """
+    Build (or load from cache) the FAISS index for one paper.
+
+    A multimodal ("mm") index is only cached if every figure page was
+    analysed; otherwise a "text + visuals" run would silently be a
+    text-only run. Pass allow_partial=True to cache anyway.
+    """
     from app.pipeline import build_index
     from app.retrieval.faiss_store import (
         load_faiss_store, save_faiss_store
@@ -63,11 +70,24 @@ def get_vector_store(paper_path, cache_dir, use_visuals, embeddings):
     path = os.path.join(cache_dir, f"{stem}_{variant}")
 
     store = load_faiss_store(path, embeddings)
-    if store is None:
-        store = build_index(
-            paper_path, embeddings=embeddings, use_visuals=use_visuals
+    if store is not None:
+        return store
+
+    store, report = build_index(
+        paper_path, embeddings=embeddings,
+        use_visuals=use_visuals, return_report=True
+    )
+
+    if use_visuals and not report.complete and not allow_partial:
+        raise RuntimeError(
+            f"Visual analysis failed on pages {report.failed_pages} of "
+            f"{os.path.basename(paper_path)}; index NOT cached as "
+            "multimodal. Successful pages are cached, so re-running "
+            "later only retries the failed ones. Use --allow-partial to "
+            "keep this index anyway."
         )
-        save_faiss_store(store, path)
+
+    save_faiss_store(store, path)
     return store
 
 
@@ -83,7 +103,8 @@ def make_retrievers(store, k=MAX_K):
     }
 
 
-def evaluate(dataset, papers_dir, cache_dir, use_visuals, ks, threshold):
+def evaluate(dataset, papers_dir, cache_dir, use_visuals, ks, threshold,
+             allow_partial=False):
     from app.retrieval.embeddings import create_embedding_model
 
     embeddings = create_embedding_model()
@@ -100,7 +121,8 @@ def evaluate(dataset, papers_dir, cache_dir, use_visuals, ks, threshold):
     for paper, items in by_paper.items():
         path = os.path.join(papers_dir, paper)
         print(f"\n== {paper}: {len(items)} questions")
-        store = get_vector_store(path, cache_dir, use_visuals, embeddings)
+        store = get_vector_store(path, cache_dir, use_visuals, embeddings,
+                                 allow_partial)
         retrievers = make_retrievers(store)
 
         for item in items:
@@ -143,6 +165,8 @@ def main():
     ap.add_argument("--cache-dir", default="vectorstore/eval")
     ap.add_argument("--no-visuals", action="store_true",
                     help="Text-only ingestion (ablation: no Gemini)")
+    ap.add_argument("--allow-partial", action="store_true",
+                    help="Cache the index even if some figure pages failed")
     ap.add_argument("--ks", type=int, nargs="+", default=[1, 3, 5])
     ap.add_argument("--threshold", type=float, default=0.7)
     ap.add_argument("--out", default="eval/results")
@@ -154,7 +178,8 @@ def main():
     dataset = load_dataset(args.dataset)
     per_strategy, detail = evaluate(
         dataset, args.papers_dir, args.cache_dir,
-        not args.no_visuals, args.ks, args.threshold
+        not args.no_visuals, args.ks, args.threshold,
+        args.allow_partial
     )
 
     metric_names = [f"Hit@{k}" for k in args.ks] + ["MRR"]

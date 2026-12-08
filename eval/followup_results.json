@@ -1,0 +1,101 @@
+[
+  {
+    "id": "dlp-fu-01",
+    "kind": "follow_up",
+    "question": "What image size does it take as input?",
+    "rewritten": "What input image size does EfficientNetV2‑S use for steganalysis in the paper?",
+    "first_rank": {
+      "question_only": null,
+      "concat_history": null,
+      "rewritten": null
+    }
+  },
+  {
+    "id": "dlp-fu-02",
+    "kind": "follow_up",
+    "question": "Why were the last two so much worse?",
+    "rewritten": "Why did the PVD and DCT steganalysis classes achieve significantly lower F1 scores compared to the other steganalysis classes?",
+    "first_rank": {
+      "question_only": 5,
+      "concat_history": 1,
+      "rewritten": 1
+    }
+  },
+  {
+    "id": "dlp-fu-03",
+    "kind": "follow_up",
+    "question": "Which words does it throw away?",
+    "rewritten": "Which words are discarded by Tesseract OCR (via pytesseract) in the framework?",
+    "first_rank": {
+      "question_only": 1,
+      "concat_history": 3,
+      "rewritten": 2
+    }
+  },
+  {
+    "id": "dlp-fu-04",
+    "kind": "follow_up",
+    "question": "What are the weights?",
+    "rewritten": "What are the weights of the regex, NLP, and OCR components in the unified confidence score?",
+    "first_rank": {
+      "question_only": null,
+      "concat_history": null,
+      "rewritten": null
+    }
+  },
+  {
+    "id": "dlp-fu-05",
+    "kind": "follow_up",
+    "question": "With what algorithm, and where is the key kept?",
+    "rewritten": "What encryption algorithm is used to protect the generated report and where is the encryption key stored?",
+    "first_rank": {
+      "question_only": 1,
+      "concat_history": 1,
+      "rewritten": 1
+    }
+  },
+  {
+    "id": "dlp-fu-06",
+    "kind": "follow_up",
+    "question": "Which test is that?",
+    "rewritten": "What statistical test is used as the additional check for detecting LSB hidden data in the paper?",
+    "first_rank": {
+      "question_only": null,
+      "concat_history": 4,
+      "rewritten": null
+    }
+  },
+  {
+    "id": "dlp-fu-07",
+    "kind": "follow_up",
+    "question": "Can those results be generalised?",
+    "rewritten": "Can the results of the visible-information experiment, which was run on a small sample of representative image categories, be generalised?",
+    "first_rank": {
+      "question_only": 1,
+      "concat_history": 1,
+      "rewritten": 1
+    }
+  },
+  {
+    "id": "dlp-fu-08",
+    "kind": "topic_switch",
+    "question": "What accuracy did the five-class steganalysis task reach?",
+    "rewritten": "What accuracy did the five-class steganalysis task reach?",
+    "first_rank": {
+      "question_only": 1,
+      "concat_history": 3,
+      "rewritten": 1
+    }
+  },
+  {
+    "id": "dlp-fu-09",
+    "kind": "topic_switch",
+    "question": "What does PSM 11 do?",
+    "rewritten": "What does PSM 11 do?",
+    "first_rank": {
+      "question_only": 1,
+      "concat_history": 1,
+      "rewritten": 1
+    }
+  }
+]

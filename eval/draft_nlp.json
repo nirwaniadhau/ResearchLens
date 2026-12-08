@@ -1,0 +1,146 @@
+[
+  {
+    "id": "deep-bidirectional-transformers-01",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "question": "What objectives have prior work used to train sentence representations?",
+    "ground_truth": "ranking candidate next sentences, left-to-right generation of next-sentence words, and denoising auto-encoder objectives",
+    "evidence": [
+      "To train sentence representations, prior work has used objectives to rank candidate next sentences (Jernite et al., 2017; Logeswaran and Lee, 2018), left-to-right generation of next sentence words given a representation of the previous sentence (Kiros et al., 2015), or denoising auto-encoder derived objectives (Hill et al., 2016)."
+    ],
+    "question_type": "conceptual",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "deep-bidirectional-transformers-02",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "question": "How many citation years are listed for the non-neural methods?",
+    "ground_truth": "3",
+    "evidence": [
+      "Learning widely applicable representations of words has been an active area of research for decades, including non-neural (Brown et al., 1992; Ando and Zhang, 2005; Blitzer et al., 2006) and neural (Mikolov et al., 2013; Pennington et al., 2014) methods."
+    ],
+    "question_type": "numerical",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "deep-bidirectional-transformers-03",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "question": "Which approach introduces minimal task-specific parameters and fine-tunes all pre-trained parameters?",
+    "ground_truth": "The fine-tuning approach",
+    "evidence": [
+      "The fine-tuning approach, such as the Generative Pre-trained Transformer (OpenAI GPT) (Radford et al., 2018), introduces minimal task-specific parameters, and is trained on the downstream tasks by simply fine-tuning all pre-trained parameters."
+    ],
+    "question_type": "method",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "deep-bidirectional-transformers-04",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "question": "Which approach requires more computational resources, training separate LTR and RTL models or a single bidirectional model?",
+    "ground_truth": "training separate LTR and RTL models",
+    "evidence": [
+      "this is twice as expensive as a single bidirectional model"
+    ],
+    "question_type": "comparison",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "deep-bidirectional-transformers-05",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "question": "Which 1992 paper introduced class-based n-gram models of natural language?",
+    "ground_truth": "Peter F Brown, Peter V Desouza, Robert L Mercer, Vincent J Della Pietra, and Jenifer C Lai",
+    "evidence": [
+      "Peter F Brown, Peter V Desouza, Robert L Mercer, Vincent J Della Pietra, and Jenifer C Lai."
+    ],
+    "question_type": "conceptual",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "deep-bidirectional-transformers-06",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "question": "How many distinct nodes are listed in the Pre_Input subgraph?",
+    "ground_truth": "8",
+    "evidence": [
+      "subgraph Pre_Input [\" \"] direction LR P_CLS[\"[CLS]\"] --- P_Tok1[\"Tok 1\"] --- P_dots5[\"...\"] --- P_TokN[\"Tok N\"] --- P_SEP[\"[SEP]\"] --- P_Tok1B[\"Tok 1\"] --- P_dots6[\"...\"] --- P_TokM[\"TokM\"]"
+    ],
+    "question_type": "numerical",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "deep-bidirectional-transformers-07",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "question": "In BERT fine-tuning, what is done with the token representations for token-level tasks?",
+    "ground_truth": "They are fed into an output layer for token-level tasks",
+    "evidence": [
+      "At the output, the token representations are fed into an output layer for token-level tasks, such as sequence tagging or question answering."
+    ],
+    "question_type": "method",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "deep-bidirectional-transformers-08",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "question": "Which replacement option is applied more often to a chosen token: using the [MASK] token or leaving the token unchanged?",
+    "ground_truth": "[MASK] token",
+    "evidence": [
+      "we replace the $i$-th token with (1) the [MASK] token 80% of the time (2) a random token 10% of the time (3) the unchanged $i$-th token 10% of the time."
+    ],
+    "question_type": "comparison",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "deep-bidirectional-transformers-09",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "question": "Which token is used as the classification token at the start of the SQuAD input sequence?",
+    "ground_truth": "[CLS]",
+    "evidence": [
+      "S_CLS[\"[CLS]\"] --- S_Tok1[\"Tok 1\"] --- S_dots5[\"...\"] --- S_TokN[\"Tok N\"] --- S_SEP[\"[SEP]\"] --- S_Tok1Q[\"Tok 1\"] --- S_dots6[\"...\"] --- S_TokM[\"TokM\"]"
+    ],
+    "question_type": "conceptual",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "deep-bidirectional-transformers-10",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "question": "In what year was the QQP dataset introduced?",
+    "ground_truth": "2018",
+    "evidence": [
+      "QQP Quora Question Pairs is a binary classification task where the goal is to determine if two questions asked on Quora are semantically equivalent (Chen et al., 2018)."
+    ],
+    "question_type": "numerical",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "deep-bidirectional-transformers-11",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "question": "What remained constant in the training setup when varying the number of layers, hidden units, and attention heads of BERT models?",
+    "ground_truth": "the same hyperparameters and training procedure as described previously",
+    "evidence": [
+      "We trained a number of BERT models with a differing number of layers, hidden units, and attention heads, while otherwise using the same hyperparameters and training procedure as described previously."
+    ],
+    "question_type": "method",
+    "answerable": true,
+    "reviewed": false
+  },
+  {
+    "id": "deep-bidirectional-transformers-12",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "question": "How does BERT's method for handling text pairs differ from the common pattern described?",
+    "ground_truth": "BERT encodes concatenated text pairs with self-attention, unifying encoding and cross‑attention, whereas the common pattern encodes each text independently then applies bidirectional cross attention.",
+    "evidence": [
+      "BERT instead uses the self-attention mechanism to unify these two stages, as encoding a concatenated text pair with self-attention effectively includes bidirectional cross attention between two sentences."
+    ],
+    "question_type": "comparison",
+    "answerable": true,
+    "reviewed": false
+  }
+]

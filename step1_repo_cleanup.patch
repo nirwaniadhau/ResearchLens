@@ -1,0 +1,2000 @@
+From 5ba853c3d4b1ba05098d80fd224aaa58ff9e8e4d Mon Sep 17 00:00:00 2001
+From: cleanup <cleanup@local>
+Date: Tue, 8 Dec 2026 03:08:24 +0000
+Subject: [PATCH] Repo cleanup: remove dead code, single ingestion pipeline,
+ CLI, UTF-8 requirements, accurate README
+
+---
+ .env.example                                  |    7 +
+ README.md                                     |   68 +-
+ app/pipeline.py                               |   61 +-
+ ...kage.docx (1).pdf => sample_paper_dlp.pdf} |  Bin
+ main.py                                       |  386 +----
+ main_old.py                                   | 1253 -----------------
+ pdf_reader.py                                 |   23 -
+ requirements-api.txt                          |    4 +
+ requirements.txt                              |  Bin 476 -> 298 bytes
+ 9 files changed, 157 insertions(+), 1645 deletions(-)
+ create mode 100644 .env.example
+ rename data/{DLP Detecting Sensitive Information Leakage.docx (1).pdf => sample_paper_dlp.pdf} (100%)
+ delete mode 100644 main_old.py
+ delete mode 100644 pdf_reader.py
+ create mode 100644 requirements-api.txt
+
+diff --git a/.env.example b/.env.example
+new file mode 100644
+index 0000000..95677b8
+--- /dev/null
++++ b/.env.example
+@@ -0,0 +1,7 @@
++# Copy this file to .env and fill in your keys. Never commit .env.
++LLAMA_CLOUD_API_KEY=
++GEMINI_API_KEY=
++GROQ_API_KEY=
++
++# Optional: where the CLI saves / the API loads the FAISS index
++# FAISS_PATH=vectorstore/researchlens_faiss
+diff --git a/README.md b/README.md
+index 9097482..856c838 100644
+--- a/README.md
++++ b/README.md
+@@ -164,7 +164,7 @@ When a user asks a question:
+ 
+ ResearchLens includes an evaluation dataset to compare the performance of different retrieval strategies.
+ 
+-The following results were recorded on 29 answerable evaluation queries.
++The following results were recorded on 29 answerable evaluation queries written for a **single 10-page paper** (`data/sample_paper_dlp.pdf`). Relevance is judged at **page level**, so these numbers are indicative, not a general benchmark. A larger multi-paper, passage-level evaluation is planned.
+ 
+ | Retrieval Strategy   |  Recall\@1 | Recall\@3 |
+ | -------------------- | ---------: | --------: |
+@@ -187,35 +187,36 @@ These results demonstrate the benefit of combining semantic and lexical retrieva
+ 
+ ## 📂 Project Structure
+ 
+-```text
++```
+ ResearchLens/
+-│
+-├── .streamlit/
+-│   └── config.toml
+-│
+ ├── app/
+ │   ├── ingestion/
+-│   │
++│   │   ├── parser.py            # LlamaCloud PDF parsing
++│   │   ├── visual_analyzer.py   # Gemini page-visual analysis
++│   │   └── chunker.py           # page documents + chunking
+ │   ├── retrieval/
+-│   │
++│   │   ├── embeddings.py        # Sentence Transformers
++│   │   ├── faiss_store.py       # dense index
++│   │   ├── bm25.py              # keyword index
++│   │   └── hybrid.py            # EnsembleRetriever
+ │   ├── generation/
+-│   │   └── llm.py
+-│   │
++│   │   └── llm.py               # prompt building + Groq call
+ │   ├── evaluation/
+-│   │   ├── answer_eval.py
+-│   │   └── retrieval_eval.py
+-│   │
+-│   ├── pipeline.py
+-│   └── main.py
++│   │   ├── retrieval_eval.py    # Recall@K
++│   │   └── answer_eval.py       # lexical overlap + LLM judge
++│   ├── pipeline.py              # ingestion -> retriever (shared)
++│   └── main.py                  # optional FastAPI service
+ │
+ ├── data/
+-├── evaluation/
+-├── tests/
+-│
++│   └── sample_paper_dlp.pdf     # paper used for the evaluation set
++├── .streamlit/config.toml
++├── .devcontainer/
+ ├── evaluation_dataset.json
++├── main.py                      # command-line interface
++├── streamlit_app.py             # web UI
+ ├── requirements.txt
+-├── streamlit_app.py
+-└── README.md
++├── requirements-api.txt
++└── .env.example
+ ```
+ 
+ ---
+@@ -264,9 +265,13 @@ pip install -r requirements.txt
+ 
+ ### 4. Configure Environment Variables
+ 
+-Create a `.env` file in the project root directory.
++Copy the template and fill in your keys:
+ 
+-Add your API credentials:
++```
++cp .env.example .env      # Windows: copy .env.example .env
++```
++
++The file needs these credentials:
+ 
+ ```env
+ LLAMA_CLOUD_API_KEY=your_llama_cloud_api_key
+@@ -280,11 +285,26 @@ GROQ_API_KEY=your_groq_api_key
+ 
+ ### 5. Run the Application
+ 
+-```bash
++**Web app (Streamlit):**
++
++```
+ streamlit run streamlit_app.py
+ ```
+ 
+-Open the local URL displayed in the terminal to access ResearchLens.
++**Command line** (ingests the PDF once, saves the index, then chats):
++
++```
++python main.py data/sample_paper_dlp.pdf
++python main.py data/sample_paper_dlp.pdf --rebuild      # force re-ingestion
++python main.py data/sample_paper_dlp.pdf --index-only   # build index, no chat
++```
++
++**REST API** (needs an index from the CLI step above):
++
++```
++pip install -r requirements-api.txt
++uvicorn app.main:app --reload
++```
+ 
+ ---
+ 
+diff --git a/app/pipeline.py b/app/pipeline.py
+index 5a093e8..853f764 100644
+--- a/app/pipeline.py
++++ b/app/pipeline.py
+@@ -24,10 +24,11 @@ from app.retrieval.hybrid import (
+ )
+ 
+ 
+-def build_retrieval_pipeline(pdf_path):
++def build_index(pdf_path, embeddings=None):
+     """
+-    Process an uploaded PDF and create the complete
+-    hybrid retrieval pipeline.
++    Ingest a PDF and return the FAISS vector store.
++    This is the single implementation of the ingestion
++    flow, shared by the Streamlit app and the CLI.
+ 
+     PDF
+       ↓
+@@ -39,11 +40,7 @@ def build_retrieval_pipeline(pdf_path):
+       ↓
+     Chunks
+       ↓
+-    FAISS
+-      ↓
+-    BM25
+-      ↓
+-    Hybrid Retriever
++    FAISS vector store
+     """
+ 
+     print("\n========================================")
+@@ -54,7 +51,8 @@ def build_retrieval_pipeline(pdf_path):
+     # 1. CREATE EMBEDDING MODEL
+     # ========================================================
+ 
+-    embeddings = create_embedding_model()
++    if embeddings is None:
++        embeddings = create_embedding_model()
+ 
+     print("✓ Embedding model loaded")
+ 
+@@ -225,35 +223,38 @@ def build_retrieval_pipeline(pdf_path):
+         "✓ FAISS vector store created"
+     )
+ 
+-    # ========================================================
+-    # 8. CREATE BM25
+-    # ========================================================
++    print("\n========================================")
++    print("DOCUMENT PROCESSING COMPLETE")
++    print("========================================")
++
++    return vector_store
++
++
++def build_hybrid_retriever(vector_store, k=3):
++    """
++    Build the BM25 + FAISS hybrid retriever from an
++    existing vector store (freshly built or loaded).
++    """
+ 
+     bm25_retriever = create_bm25_retriever(
+         vector_store,
+-        k=3
+-    )
+-
+-    print(
+-        "✓ BM25 retriever created"
++        k=k
+     )
+ 
+-    # ========================================================
+-    # 9. CREATE HYBRID RETRIEVER
+-    # ========================================================
+-
+-    hybrid_retriever = create_hybrid_retriever(
++    return create_hybrid_retriever(
+         vector_store,
+         bm25_retriever,
+-        k=3
++        k=k
+     )
+ 
+-    print(
+-        "✓ Hybrid retriever created"
+-    )
+ 
+-    print("\n========================================")
+-    print("DOCUMENT PROCESSING COMPLETE")
+-    print("========================================")
++def build_retrieval_pipeline(pdf_path):
++    """
++    Process an uploaded PDF and return the complete
++    hybrid retriever. (Signature unchanged: used by
++    streamlit_app.py.)
++    """
++
++    vector_store = build_index(pdf_path)
+ 
+-    return hybrid_retriever
+\ No newline at end of file
++    return build_hybrid_retriever(vector_store)
+diff --git a/data/DLP Detecting Sensitive Information Leakage.docx (1).pdf b/data/sample_paper_dlp.pdf
+similarity index 100%
+rename from data/DLP Detecting Sensitive Information Leakage.docx (1).pdf
+rename to data/sample_paper_dlp.pdf
+diff --git a/main.py b/main.py
+index 5230d62..ab26887 100644
+--- a/main.py
++++ b/main.py
+@@ -1,348 +1,104 @@
+-import os
+-import pymupdf
+-
+-from dotenv import load_dotenv
++"""
++ResearchLens command-line interface.
+ 
+-from app.ingestion.parser import parse_pdf
+-from app.ingestion.visual_analyzer import (
+-    create_gemini_client,
+-    analyze_page_image
+-)
+-from app.ingestion.chunker import (
+-    create_documents,
+-    chunk_documents
+-)
++Usage:
++    python main.py data/sample_paper_dlp.pdf            # ingest (if needed) and chat
++    python main.py data/sample_paper_dlp.pdf --rebuild  # force re-ingestion
++    python main.py --index-only data/sample_paper_dlp.pdf  # build index, no chat
+ 
+-from app.retrieval.embeddings import (
+-    create_embedding_model
+-)
+-from app.retrieval.faiss_store import (
+-    load_faiss_store,
+-    create_faiss_store,
+-    save_faiss_store
+-)
+-from app.retrieval.bm25 import (
+-    create_bm25_retriever
+-)
+-from app.retrieval.hybrid import (
+-    create_hybrid_retriever
+-)
++The FAISS index is saved to FAISS_PATH so the FastAPI service
++(app/main.py) can load it without re-ingesting.
++"""
+ 
+-from app.generation.llm import (
+-    create_groq_client,
+-    answer_question
+-)
++import argparse
++import os
+ 
++from dotenv import load_dotenv
+ 
+-# ============================================================
+-# CONFIGURATION
+-# ============================================================
++from app.pipeline import build_index, build_hybrid_retriever
++from app.retrieval.embeddings import create_embedding_model
++from app.retrieval.faiss_store import load_faiss_store, save_faiss_store
++from app.generation.llm import create_groq_client, answer_question
+ 
+ load_dotenv()
+ 
+-PDF_PATH = "D:\\ResearchLens\\data\\DLP Detecting Sensitive Information Leakage.docx (1).pdf"
+-
+-FAISS_PATH = "vectorstore/researchlens_faiss"
+-
+-
+-# ============================================================
+-# CREATE EMBEDDING MODEL
+-# ============================================================
+-
+-print("\n========================================")
+-print("INITIALIZING RESEARCHLENS")
+-print("========================================")
+-
+-embeddings = create_embedding_model()
+-
+-print("✓ Embedding model loaded")
++FAISS_PATH = os.getenv("FAISS_PATH", "vectorstore/researchlens_faiss")
+ 
+ 
+-# ============================================================
+-# LOAD OR CREATE FAISS
+-# ============================================================
+-
+-if os.path.exists(FAISS_PATH):
+-
+-    print("\n========================================")
+-    print("LOADING EXISTING VECTOR STORE")
+-    print("========================================")
+-
+-    vector_store = load_faiss_store(
+-        FAISS_PATH,
+-        embeddings
++def parse_args():
++    parser = argparse.ArgumentParser(
++        description="Chat with a research paper using ResearchLens."
+     )
+-
+-else:
+-
+-    print("\n========================================")
+-    print("STARTING DOCUMENT INGESTION")
+-    print("========================================")
+-
+-    # --------------------------------------------------------
+-    # STEP 1: Parse PDF using LlamaCloud
+-    # --------------------------------------------------------
+-
+-    parsed_pages = parse_pdf(
+-        PDF_PATH
++    parser.add_argument("pdf_path", help="Path to the research paper PDF")
++    parser.add_argument(
++        "--rebuild",
++        action="store_true",
++        help="Ignore any saved index and ingest the PDF again",
+     )
+-
+-    # --------------------------------------------------------
+-    # STEP 2: Create Gemini client
+-    # --------------------------------------------------------
+-
+-    gemini_client = create_gemini_client()
+-
+-    # --------------------------------------------------------
+-    # STEP 3: Visual analysis using PyMuPDF + Gemini
+-    # --------------------------------------------------------
+-
+-    print("\n========================================")
+-    print("ANALYZING PAGE VISUALS")
+-    print("========================================")
+-
+-    doc = pymupdf.open(
+-        PDF_PATH
++    parser.add_argument(
++        "--index-only",
++        action="store_true",
++        help="Build and save the index, then exit",
+     )
++    return parser.parse_args()
+ 
+-    page_contents = []
+-
+-    for page_index in range(
+-        len(doc)
+-    ):
+-
+-        page = doc[page_index]
+-
+-        page_number = page_index + 1
+-
+-        print(
+-            f"\nProcessing page {page_number}/{len(doc)}..."
+-        )
+-
+-        # ----------------------------------------------------
+-        # Extract normal text from LlamaCloud
+-        # ----------------------------------------------------
+ 
+-        parsed_page = parsed_pages[
+-            page_index
+-        ]
++def get_vector_store(pdf_path, rebuild):
++    embeddings = create_embedding_model()
+ 
+-        page_text = parsed_page.markdown
++    if os.path.exists(FAISS_PATH) and not rebuild:
++        print(f"Loading existing index from {FAISS_PATH} "
++              "(use --rebuild to re-ingest)")
++        return load_faiss_store(FAISS_PATH, embeddings)
+ 
+-        # ----------------------------------------------------
+-        # Detect images and drawings
+-        # ----------------------------------------------------
++    vector_store = build_index(pdf_path, embeddings=embeddings)
++    save_faiss_store(vector_store, FAISS_PATH)
++    return vector_store
+ 
+-        images = page.get_images(
+-            full=True
+-        )
+ 
+-        drawings = page.get_drawings()
++def chat_loop(retriever, groq_client):
++    history = []
++    print("\nAsk questions about the paper. Type 'exit' to stop.")
+ 
+-        has_visuals = (
+-            len(images) > 0
+-            or len(drawings) > 0
+-        )
++    while True:
++        question = input("\nYou: ").strip()
+ 
+-        visual_description = ""
++        if question.lower() == "exit":
++            break
++        if not question:
++            continue
+ 
+-        # ----------------------------------------------------
+-        # Render page and analyze with Gemini
+-        # ----------------------------------------------------
+-
+-        if has_visuals:
+-
+-            pix = page.get_pixmap(
+-                matrix=pymupdf.Matrix(
+-                    2,
+-                    2
+-                )
++        try:
++            answer, docs = answer_question(
++                question, retriever, groq_client, history
+             )
++        except Exception as error:
++            print(f"\nError while answering: {error}")
++            continue
+ 
+-            image_bytes = pix.tobytes(
+-                "png"
+-            )
+-
+-            visual_description = (
+-                analyze_page_image(
+-                    gemini_client,
+-                    image_bytes
+-                )
+-            )
+-
+-            print(
+-                "✓ Visual analysis completed"
+-            )
+-
+-        else:
+-
+-            print(
+-                "No significant visuals detected"
+-            )
+-
+-        page_contents.append(
+-            {
+-                "page_number": page_number,
+-                "text": page_text,
+-                "visual_description":
+-                    visual_description
+-            }
+-        )
+-
+-    doc.close()
+-
+-    print("\n✓ PDF visual processing completed")
+-
+-    # --------------------------------------------------------
+-    # STEP 4: Convert pages into Documents
+-    # --------------------------------------------------------
+-
+-    documents = create_documents(
+-        page_contents,
+-        PDF_PATH
+-    )
+-
+-    print(
+-        f"✓ Pages converted to Documents: {len(documents)}"
+-    )
+-
+-    # --------------------------------------------------------
+-    # STEP 5: Chunk documents
+-    # --------------------------------------------------------
+-
+-    chunks = chunk_documents(
+-        documents
+-    )
+-
+-    print(
+-        f"✓ Number of chunks: {len(chunks)}"
+-    )
+-
+-    # --------------------------------------------------------
+-    # STEP 6: Create FAISS
+-    # --------------------------------------------------------
+-
+-    vector_store = create_faiss_store(
+-        chunks,
+-        embeddings
+-    )
+-
+-    # --------------------------------------------------------
+-    # STEP 7: Save FAISS
+-    # --------------------------------------------------------
+-
+-    save_faiss_store(
+-        vector_store,
+-        FAISS_PATH
+-    )
+-
+-
+-# ============================================================
+-# CREATE BM25 RETRIEVER
+-# ============================================================
+-
+-print("\n========================================")
+-print("SETTING UP RETRIEVAL")
+-print("========================================")
+-
+-bm25_retriever = create_bm25_retriever(
+-    vector_store,
+-    k=3
+-)
+-
+-
+-# ============================================================
+-# CREATE HYBRID RETRIEVER
+-# ============================================================
+-
+-hybrid_retriever = create_hybrid_retriever(
+-    vector_store,
+-    bm25_retriever,
+-    k=3
+-)
+-
++        pages = sorted({d.metadata.get("page") for d in docs
++                        if d.metadata.get("page") is not None})
++        print(f"\nResearchLens:\n{answer}\n\nRetrieved pages: {pages}")
+ 
+-print("✓ Hybrid retrieval ready")
++        history.append({"role": "user", "content": question})
++        history.append({"role": "assistant", "content": answer})
+ 
+ 
+-# ============================================================
+-# CREATE GROQ CLIENT
+-# ============================================================
++def main():
++    args = parse_args()
+ 
+-groq_client = create_groq_client()
+-
+-print("✓ Groq client initialized")
+-
+-
+-# ============================================================
+-# ASK QUESTIONS
+-# ============================================================
+-
+-print("\n========================================")
+-print("RESEARCHLENS READY")
+-print("========================================")
+-
+-print(
+-    "Ask questions about your research paper."
+-)
+-
+-print(
+-    "Type 'exit' to stop."
+-)
+-
+-
+-while True:
+-
+-    question = input(
+-        "\nYou: "
+-    )
+-
+-    if question.lower() == "exit":
+-        print(
+-            "\nResearchLens stopped."
+-        )
+-        break
+-
+-    if not question.strip():
+-        continue
+-
+-    try:
+-
+-        answer, retrieved_docs = answer_question(
+-            question,
+-            hybrid_retriever,
+-            groq_client
+-        )
+-
+-        print(
+-            "\nResearchLens:"
+-        )
+-
+-        print(
+-            answer
+-        )
+-
+-        print(
+-            "\nRetrieved pages:"
+-        )
+-
+-        pages = []
+-
+-        for doc in retrieved_docs:
+-
+-            page = doc.metadata.get(
+-                "page"
+-            )
++    if not os.path.isfile(args.pdf_path):
++        raise SystemExit(f"PDF not found: {args.pdf_path}")
+ 
+-            if page not in pages:
+-                pages.append(page)
++    vector_store = get_vector_store(args.pdf_path, args.rebuild)
+ 
+-        print(
+-            pages
+-        )
++    if args.index_only:
++        print("Index ready.")
++        return
+ 
+-    except Exception as e:
++    retriever = build_hybrid_retriever(vector_store)
++    chat_loop(retriever, create_groq_client())
+ 
+-        print("\nError while answering:")
+ 
+-        print(e)
+\ No newline at end of file
++if __name__ == "__main__":
++    main()
+diff --git a/main_old.py b/main_old.py
+deleted file mode 100644
+index b7e0072..0000000
+--- a/main_old.py
++++ /dev/null
+@@ -1,1253 +0,0 @@
+-# ============================================
+-# 1. IMPORTS
+-# ============================================
+-
+-import os
+-import time
+-import pymupdf
+-
+-from dotenv import load_dotenv
+-from llama_cloud import LlamaCloud
+-from google import genai
+-from google.genai import types
+-from groq import Groq
+-
+-from langchain_huggingface import HuggingFaceEmbeddings
+-from langchain_community.vectorstores import FAISS
+-from langchain_core.documents import Document
+-from langchain_text_splitters import RecursiveCharacterTextSplitter
+-from langchain_community.retrievers import BM25Retriever
+-from langchain_classic.retrievers import EnsembleRetriever
+-
+-# ============================================
+-# 2. CONFIGURATION
+-# ============================================
+-
+-load_dotenv()
+-
+-LLAMA_CLOUD_API_KEY = os.getenv("LLAMA_CLOUD_API_KEY")
+-
+-client = LlamaCloud(
+-    api_key=LLAMA_CLOUD_API_KEY
+-)
+-
+-pdf_path = r"D:\ResearchLens\data\DLP Detecting Sensitive Information Leakage.docx (1).pdf"
+-
+-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+-
+-gemini_client = genai.Client(
+-    api_key=GEMINI_API_KEY
+-)
+-
+-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+-
+-groq_client = Groq(
+-    api_key=GROQ_API_KEY
+-)
+-FAISS_PATH = "vectorstore/researchlens_faiss"
+-# ============================================
+-# 3. EMBEDDING MODEL
+-# ============================================
+-
+-print("\n========================================")
+-print("CREATING EMBEDDING MODEL")
+-print("========================================")
+-
+-embeddings = HuggingFaceEmbeddings(
+-    model_name="sentence-transformers/all-MiniLM-L6-v2"
+-)
+-
+-print("✓ Embedding model loaded")
+-
+-
+-# ============================================
+-# 4. LOAD OR CREATE VECTOR STORE
+-# ============================================
+-
+-if os.path.exists(FAISS_PATH):
+-
+-    # ----------------------------------------
+-    # EXISTING VECTOR STORE
+-    # ----------------------------------------
+-
+-    print("\n========================================")
+-    print("EXISTING VECTOR STORE FOUND")
+-    print("SKIPPING PDF INGESTION")
+-    print("========================================")
+-
+-    vector_store = FAISS.load_local(
+-        FAISS_PATH,
+-        embeddings,
+-        allow_dangerous_deserialization=True
+-    )
+-
+-    print("✓ FAISS index loaded successfully")
+-
+-
+-else:
+-
+-    # ----------------------------------------
+-    # FIRST-TIME PDF INGESTION
+-    # ----------------------------------------
+-
+-    print("\n========================================")
+-    print("NO VECTOR STORE FOUND")
+-    print("STARTING PDF INGESTION")
+-    print("========================================")
+-
+-
+-    # ========================================
+-    # 5. PDF PARSING — LLAMACLOUD
+-    # ========================================
+-
+-    print("\n========================================")
+-    print("STARTING PDF PARSING")
+-    print("========================================")
+-
+-    file = client.files.create(
+-        file=pdf_path,
+-        purpose="parse"
+-    )
+-
+-    print("✓ PDF uploaded")
+-    print("File ID:", file.id)
+-
+-    result = client.parsing.parse(
+-        file_id=file.id,
+-        tier="agentic",
+-        version="latest",
+-        expand=["markdown"]
+-    )
+-
+-    print("✓ PDF parsed successfully")
+-
+-    parsed_pages = result.markdown.pages
+-
+-    print(
+-        "Number of parsed pages:",
+-        len(parsed_pages)
+-    )
+-
+-
+-    # ========================================
+-    # 6. IMAGE UNDERSTANDING — GEMINI
+-    # ========================================
+-
+-    def analyze_page_image(image_bytes):
+-
+-        prompt = """
+-You are analyzing a page from a research paper.
+-
+-Describe the important visual information on this page that
+-may not be fully captured by OCR/text extraction.
+-
+-Focus on:
+-- diagrams and their relationships
+-- charts and graphs
+-- tables and their important values
+-- figures and screenshots
+-- flowcharts or architectures
+-- captions and labels
+-- visual structure that helps understand the research
+-
+-Do NOT simply repeat normal paragraph text.
+-
+-Return a concise but informative description in Markdown.
+-
+-If there is no meaningful visual information, say:
+-"No significant visual information."
+-"""
+-
+-        response = gemini_client.models.generate_content(
+-            model="gemini-3.8-flash",
+-            contents=[
+-                types.Part.from_bytes(
+-                    data=image_bytes,
+-                    mime_type="image/png"
+-                ),
+-                prompt
+-            ]
+-        )
+-
+-        return response.text
+-
+-
+-    # ========================================
+-    # 7. PDF VISUAL PROCESSING — PYMUPDF
+-    # ========================================
+-
+-    print("\n========================================")
+-    print("STARTING VISUAL PROCESSING")
+-    print("========================================")
+-
+-    doc = pymupdf.open(pdf_path)
+-
+-    print("Number of PDF pages:", len(doc))
+-
+-    page_contents = []
+-
+-    for page_index in range(len(doc)):
+-
+-        page = doc[page_index]
+-        page_number = page_index + 1
+-
+-        # ------------------------------------
+-        # Get text from LlamaCloud
+-        # ------------------------------------
+-
+-        text_content = ""
+-
+-        if page_index < len(parsed_pages):
+-            text_content = parsed_pages[page_index].markdown
+-
+-        # ------------------------------------
+-        # Detect visuals
+-        # ------------------------------------
+-
+-        images = page.get_images(full=True)
+-        drawings = page.get_drawings()
+-
+-        has_visuals = (
+-            len(images) > 0 or
+-            len(drawings) > 0
+-        )
+-
+-        print(
+-            f"\nPage {page_number}: "
+-            f"Images={len(images)}, "
+-            f"Drawings={len(drawings)}, "
+-            f"Visuals={has_visuals}"
+-        )
+-
+-        # ------------------------------------
+-        # Render + analyze visual page
+-        # ------------------------------------
+-
+-        image_bytes = None
+-        visual_description = ""
+-
+-        if has_visuals:
+-
+-            pix = page.get_pixmap(
+-                matrix=pymupdf.Matrix(2, 2)
+-            )
+-
+-            image_bytes = pix.tobytes("png")
+-
+-            print("  ✓ Page rendered")
+-
+-            try:
+-
+-                print(
+-                    "  → Sending page to Gemini..."
+-                )
+-
+-                visual_description = analyze_page_image(
+-                    image_bytes
+-                )
+-
+-                print(
+-                    "  ✓ Gemini analysis complete"
+-                )
+-
+-            except Exception as e:
+-
+-                print(
+-                    "  ✗ Gemini analysis failed:",
+-                    e
+-                )
+-
+-                visual_description = ""
+-
+-        # ------------------------------------
+-        # Store page information
+-        # ------------------------------------
+-
+-        page_contents.append({
+-            "page_number": page_number,
+-            "text": text_content,
+-            "has_visuals": has_visuals,
+-            "visual_description": visual_description
+-        })
+-
+-    doc.close()
+-
+-
+-    # ========================================
+-    # 8. INGESTION SUMMARY
+-    # ========================================
+-
+-    print("\n========================================")
+-    print("INGESTION COMPLETE")
+-    print("========================================")
+-
+-    print(
+-        "Pages processed:",
+-        len(page_contents)
+-    )
+-
+-    for page in page_contents:
+-
+-        print(
+-            f"Page {page['page_number']}: "
+-            f"text={len(page['text'])} chars, "
+-            f"visual={page['has_visuals']}"
+-        )
+-
+-        if page["visual_description"]:
+-
+-            print(
+-                "  Visual description:",
+-                page["visual_description"][:200],
+-                "..."
+-            )
+-
+-
+-    # ========================================
+-    # 9. COMBINE TEXT + VISUAL INFORMATION
+-    # ========================================
+-
+-    print("\n========================================")
+-    print("PREPARING DOCUMENT FOR RAG")
+-    print("========================================")
+-
+-    documents = []
+-
+-    for page in page_contents:
+-
+-        combined_page_content = (
+-            f"--- PAGE {page['page_number']} ---\n\n"
+-            f"[TEXT]\n"
+-            f"{page['text']}\n"
+-        )
+-
+-        if page["visual_description"]:
+-
+-            combined_page_content += (
+-                "\n[VISUAL ANALYSIS]\n"
+-                f"{page['visual_description']}\n"
+-                "[END VISUAL ANALYSIS]\n"
+-            )
+-
+-        document = Document(
+-            page_content=combined_page_content,
+-            metadata={
+-                "source": pdf_path,
+-                "page": page["page_number"]
+-            }
+-        )
+-
+-        documents.append(document)
+-
+-    print(
+-        "Pages converted to Documents:",
+-        len(documents)
+-    )
+-
+-
+-    # ========================================
+-    # 10. TEXT CHUNKING
+-    # ========================================
+-
+-    print("\n========================================")
+-    print("CHUNKING DOCUMENTS")
+-    print("========================================")
+-
+-    splitter = RecursiveCharacterTextSplitter(
+-        chunk_size=1200,
+-        chunk_overlap=400
+-    )
+-
+-    chunks = splitter.split_documents(
+-        documents
+-    )
+-
+-    print(
+-        "Number of chunks:",
+-        len(chunks)
+-    )
+-
+-
+-    # ========================================
+-    # 11. CREATE FAISS VECTOR STORE
+-    # ========================================
+-
+-    print("\n========================================")
+-    print("CREATING FAISS VECTOR STORE")
+-    print("========================================")
+-
+-    vector_store = FAISS.from_documents(
+-        chunks,
+-        embeddings
+-    )
+-
+-    vector_store.save_local(
+-        FAISS_PATH
+-    )
+-
+-    print(
+-        "✓ FAISS index created and saved successfully"
+-    )
+-
+-
+-# ============================================
+-# VECTOR STORE SUMMARY
+-# ============================================
+-
+-print(
+-    "Number of indexed chunks:",
+-    vector_store.index.ntotal
+-)
+-
+-# ============================================
+-# 11. TEST SEMANTIC RETRIEVAL
+-# ============================================
+-
+-print("\n========================================")
+-print("TESTING SEMANTIC SEARCH")
+-print("========================================")
+-
+-query = "What accuracy did the steganalysis model achieve?"
+-
+-results = vector_store.similarity_search(
+-    query,
+-    k=3
+-)
+-
+-for i, doc in enumerate(results):
+-
+-    print(f"\n--- RESULT {i + 1} ---")
+-
+-    print("Page:", doc.metadata["page"])
+-
+-    print(doc.page_content[:800])
+-    
+-    
+-    
+-    # ============================================
+-# 12. BM25 KEYWORD RETRIEVER
+-# ============================================
+-
+-# ============================================
+-# BM25 RETRIEVER
+-# ============================================
+-
+-stored_documents = list(
+-    vector_store.docstore._dict.values()
+-)
+-
+-print("Documents available for BM25:", len(stored_documents))
+-
+-bm25_retriever = BM25Retriever.from_documents(
+-    stored_documents
+-)
+-
+-bm25_retriever.k = 3
+-
+-
+-# ============================================
+-# 13. TEST BM25 RETRIEVAL
+-# ============================================
+-
+-print("\n========================================")
+-print("TESTING BM25 SEARCH")
+-print("========================================")
+-
+-query = "What accuracy did the steganalysis model achieve?"
+-
+-bm25_results = bm25_retriever.invoke(query)
+-
+-for i, doc in enumerate(bm25_results):
+-
+-    print(f"\n--- BM25 RESULT {i + 1} ---")
+-
+-    print("Page:", doc.metadata["page"])
+-
+-    print(doc.page_content[:800])
+-    
+-    
+-    # ============================================
+-# 14. HYBRID RETRIEVER
+-# ============================================
+-
+-print("\n========================================")
+-print("BUILDING HYBRID RETRIEVER")
+-print("========================================")
+-
+-faiss_retriever = vector_store.as_retriever(
+-    search_kwargs={"k": 3}
+-)
+-
+-bm25_retriever.k = 3
+-
+-hybrid_retriever = EnsembleRetriever(
+-    retrievers=[
+-        faiss_retriever,
+-        bm25_retriever
+-    ],
+-    weights=[
+-        0.5,
+-        0.5
+-    ]
+-)
+-
+-print("✓ Hybrid retriever created")
+-
+-# ============================================
+-# 15. TEST HYBRID RETRIEVAL
+-# ============================================
+-
+-print("\n========================================")
+-print("TESTING HYBRID RETRIEVAL")
+-print("========================================")
+-
+-query = "What accuracy did the steganalysis model achieve?"
+-
+-hybrid_results = hybrid_retriever.invoke(query)
+-
+-for i, doc in enumerate(hybrid_results[:5]):
+-
+-    print(f"\n--- HYBRID RESULT {i + 1} ---")
+-
+-    print("Page:", doc.metadata["page"])
+-
+-    print(doc.page_content[:800])
+-    
+-    
+-
+-# ============================================
+-# 16. RAG — LLM ANSWER GENERATION
+-# ============================================
+-
+-def answer_question(question):
+-
+-    print("\n========================================")
+-    print("RETRIEVING RELEVANT CONTEXT")
+-    print("========================================")
+-
+-    # Retrieve relevant chunks
+-    retrieved_docs = hybrid_retriever.invoke(question)
+-
+-    print(
+-        "Retrieved chunks:",
+-        len(retrieved_docs)
+-    )
+-
+-    # ----------------------------------------
+-    # Build context
+-    # ----------------------------------------
+-
+-    context_parts = []
+-
+-    for doc in retrieved_docs:
+-
+-        page = doc.metadata.get("page", "Unknown")
+-
+-        context_parts.append(
+-            f"[PAGE {page}]\n"
+-            f"{doc.page_content}"
+-        )
+-
+-    context = "\n\n".join(context_parts)
+-
+-    # ----------------------------------------
+-    # Create RAG prompt
+-    # ----------------------------------------
+-
+-    prompt = f"""
+-You are ResearchLens, a research paper assistant.
+-
+-Answer the user's question using ONLY the provided
+-research-paper context.
+-
+-If the answer cannot be found in the context,
+-say that the information is not available in
+-the provided document.
+-
+-Do not invent facts.
+-
+-Always mention the relevant page number(s).
+-
+-RESEARCH PAPER CONTEXT:
+------------------------
+-{context}
+------------------------
+-
+-USER QUESTION:
+-{question}
+-
+-Provide a clear and concise answer.
+-"""
+-
+-    # ----------------------------------------
+-    # Send context + question to Groq
+-    # ----------------------------------------
+-
+-    print("\nGenerating answer...")
+-
+-    response = groq_client.chat.completions.create(
+-        model="openai/gpt-oss-120b",
+-        messages=[
+-            {
+-                "role": "user",
+-                "content": prompt
+-            }
+-        ],
+-        temperature=0
+-    )
+-
+-    answer = response.choices[0].message.content
+-
+-    return answer, retrieved_docs
+-
+-
+-
+-# ============================================
+-# 17. TEST RAG
+-# ============================================
+-
+-question = "What accuracy did the steganalysis model achieve?"
+-
+-answer, sources = answer_question(question)
+-
+-print("\n========================================")
+-print("FINAL ANSWER")
+-print("========================================")
+-
+-print(answer)
+-
+-print("\n========================================")
+-print("SOURCE PAGES")
+-print("========================================")
+-
+-for doc in sources:
+-
+-    print(
+-        "Page:",
+-        doc.metadata.get("page", "Unknown")
+-    )
+-    
+-    
+-    
+-# ============================================================
+-# TARGET 11 — RETRIEVAL EVALUATION
+-# ============================================================
+-
+-import json
+-
+-print("\n========================================")
+-print("RETRIEVAL EVALUATION")
+-print("========================================")
+-
+-
+-# ------------------------------------------------------------
+-# 1. Load evaluation dataset
+-# ------------------------------------------------------------
+-
+-with open("evaluation_dataset.json", "r", encoding="utf-8") as f:
+-    evaluation_dataset = json.load(f)
+-
+-
+-print("Evaluation questions:", len(evaluation_dataset))
+-
+-
+-# ------------------------------------------------------------
+-# 2. Create evaluation retriever
+-# ------------------------------------------------------------
+-# We retrieve up to 10 candidates from each retriever.
+-# We will later evaluate the first 1, 3, 5 and 10 results.
+-
+-evaluation_faiss_retriever = vector_store.as_retriever(
+-    search_kwargs={"k": 10}
+-)
+-
+-evaluation_bm25_retriever = BM25Retriever.from_documents(
+-    stored_documents
+-)
+-evaluation_bm25_retriever.k = 10
+-
+-
+-evaluation_hybrid_retriever = EnsembleRetriever(
+-    retrievers=[
+-        evaluation_faiss_retriever,
+-        evaluation_bm25_retriever
+-    ],
+-    weights=[
+-        0.5,
+-        0.5
+-    ]
+-)
+-
+-
+-# ------------------------------------------------------------
+-# 3. Evaluation function
+-# ------------------------------------------------------------
+-
+-def evaluate_retrieval():
+-
+-    recall_at_1 = 0
+-    recall_at_3 = 0
+-    recall_at_5 = 0
+-    recall_at_10 = 0
+-
+-    total_questions = len(evaluation_dataset)
+-
+-    detailed_results = []
+-    
+-
+-    for item in evaluation_dataset:
+-
+-        question = item["question"]
+-
+-        relevant_pages = set(
+-            item["relevant_pages"]
+-        )
+-
+-        # Unanswerable questions have no relevant pages.
+-        # We skip them for retrieval recall.
+-        if not relevant_pages:
+-            continue
+-
+-
+-        # Retrieve candidates
+-        retrieved_docs = evaluation_hybrid_retriever.invoke(
+-            question
+-        )
+-
+-
+-        # Extract page numbers
+-        retrieved_pages = []
+-
+-        for doc in retrieved_docs:
+-
+-            page = doc.metadata.get("page")
+-
+-            if page is not None:
+-                retrieved_pages.append(page)
+-
+-
+-        # Remove duplicate pages while preserving order
+-        unique_pages = []
+-
+-        for page in retrieved_pages:
+-
+-            if page not in unique_pages:
+-                unique_pages.append(page)
+-
+-
+-        # ----------------------------------------------------
+-        # Recall@K
+-        # ----------------------------------------------------
+-
+-        hit_at_1 = any(
+-            page in relevant_pages
+-            for page in unique_pages[:1]
+-        )
+-
+-        hit_at_3 = any(
+-            page in relevant_pages
+-            for page in unique_pages[:3]
+-        )
+-
+-        hit_at_5 = any(
+-            page in relevant_pages
+-            for page in unique_pages[:5]
+-        )
+-
+-        hit_at_10 = any(
+-            page in relevant_pages
+-            for page in unique_pages[:10]
+-        )
+-
+-
+-        recall_at_1 += int(hit_at_1)
+-        recall_at_3 += int(hit_at_3)
+-        recall_at_5 += int(hit_at_5)
+-        recall_at_10 += int(hit_at_10)
+-
+-
+-        detailed_results.append({
+-            "question": question,
+-            "relevant_pages": list(relevant_pages),
+-            "retrieved_pages": unique_pages[:10],
+-            "hit_at_1": hit_at_1,
+-            "hit_at_3": hit_at_3,
+-            "hit_at_5": hit_at_5,
+-            "hit_at_10": hit_at_10
+-        })
+-
+-
+-    # --------------------------------------------------------
+-    # Calculate percentages
+-    # --------------------------------------------------------
+-
+-    evaluated_questions = len(detailed_results)
+-
+-    recall1 = (
+-        recall_at_1 / evaluated_questions
+-    ) * 100
+-
+-    recall3 = (
+-        recall_at_3 / evaluated_questions
+-    ) * 100
+-
+-    recall5 = (
+-        recall_at_5 / evaluated_questions
+-    ) * 100
+-
+-    recall10 = (
+-        recall_at_10 / evaluated_questions
+-    ) * 100
+-
+-
+-    # --------------------------------------------------------
+-    # Print results
+-    # --------------------------------------------------------
+-
+-    print("\n========================================")
+-    print("RETRIEVAL RESULTS")
+-    print("========================================")
+-
+-    print(
+-        f"Evaluated questions : {evaluated_questions}"
+-    )
+-
+-    print(
+-        f"Recall@1            : {recall1:.2f}%"
+-    )
+-
+-    print(
+-        f"Recall@3            : {recall3:.2f}%"
+-    )
+-
+-    print(
+-        f"Recall@5            : {recall5:.2f}%"
+-    )
+-
+-    print(
+-        f"Recall@10           : {recall10:.2f}%"
+-    )
+-    failed_recall_at_1 = [
+-        result for result in detailed_results
+-        if not result["hit_at_1"]
+-    ]
+-    print("\n========================================")
+-    print("RECALL@1 FAILURES")
+-    print("========================================")
+-
+-    if not failed_recall_at_1:
+-        print("No Recall@1 failures.")
+-
+-    for failure in failed_recall_at_1:
+-
+-        print("\nQuestion:")
+-        print(failure["question"])
+-
+-        print("Relevant pages:")
+-        print(failure["relevant_pages"])
+-
+-        print("Retrieved pages:")
+-        print(failure["retrieved_pages"])
+-
+-    return detailed_results
+-
+-    
+-evaluation_results = evaluate_retrieval()
+-
+-    # ============================================================
+-# RETRIEVER COMPARISON
+-# FAISS vs BM25 vs HYBRID
+-# ============================================================
+-
+-print("\n========================================")
+-print("RETRIEVER COMPARISON")
+-print("========================================")
+-
+-
+-def evaluate_retriever(retriever, evaluation_data):
+-
+-    recall_1 = 0
+-    recall_3 = 0
+-    recall_5 = 0
+-    recall_10 = 0
+-
+-    evaluated = 0
+-
+-    for item in evaluation_data:
+-
+-        relevant_pages = item["relevant_pages"]
+-
+-        # Skip unanswerable questions
+-        if not relevant_pages:
+-            continue
+-
+-        evaluated += 1
+-
+-        question = item["question"]
+-
+-        retrieved_docs = retriever.invoke(question)
+-
+-        # Get unique pages
+-        retrieved_pages = []
+-
+-        for doc in retrieved_docs:
+-
+-            page = doc.metadata.get("page")
+-
+-            if page not in retrieved_pages:
+-                retrieved_pages.append(page)
+-
+-        # Recall@1
+-        if any(page in relevant_pages
+-               for page in retrieved_pages[:1]):
+-            recall_1 += 1
+-
+-        # Recall@3
+-        if any(page in relevant_pages
+-               for page in retrieved_pages[:3]):
+-            recall_3 += 1
+-
+-        # Recall@5
+-        if any(page in relevant_pages
+-               for page in retrieved_pages[:5]):
+-            recall_5 += 1
+-
+-        # Recall@10
+-        if any(page in relevant_pages
+-               for page in retrieved_pages[:10]):
+-            recall_10 += 1
+-
+-    return {
+-        "Recall@1": recall_1 / evaluated * 100,
+-        "Recall@3": recall_3 / evaluated * 100,
+-        "Recall@5": recall_5 / evaluated * 100,
+-        "Recall@10": recall_10 / evaluated * 100
+-    }
+-
+-
+-# ------------------------------------------------------------
+-# FAISS
+-# ------------------------------------------------------------
+-
+-faiss_results = evaluate_retriever(
+-    evaluation_faiss_retriever,
+-    evaluation_dataset
+-)
+-
+-
+-# ------------------------------------------------------------
+-# BM25
+-# ------------------------------------------------------------
+-
+-bm25_results = evaluate_retriever(
+-    evaluation_bm25_retriever,
+-    evaluation_dataset
+-)
+-
+-
+-# ------------------------------------------------------------
+-# HYBRID
+-# ------------------------------------------------------------
+-
+-hybrid_results = evaluate_retriever(
+-    evaluation_hybrid_retriever,
+-    evaluation_dataset
+-)
+-
+-
+-# ------------------------------------------------------------
+-# PRINT RESULTS
+-# ------------------------------------------------------------
+-
+-print("\nRetriever Performance")
+-print("----------------------------------------")
+-
+-print(
+-    f"FAISS   | "
+-    f"R@1: {faiss_results['Recall@1']:.2f}% | "
+-    f"R@3: {faiss_results['Recall@3']:.2f}% | "
+-    f"R@5: {faiss_results['Recall@5']:.2f}% | "
+-    f"R@10: {faiss_results['Recall@10']:.2f}%"
+-)
+-
+-print(
+-    f"BM25    | "
+-    f"R@1: {bm25_results['Recall@1']:.2f}% | "
+-    f"R@3: {bm25_results['Recall@3']:.2f}% | "
+-    f"R@5: {bm25_results['Recall@5']:.2f}% | "
+-    f"R@10: {bm25_results['Recall@10']:.2f}%"
+-)
+-
+-print(
+-    f"Hybrid  | "
+-    f"R@1: {hybrid_results['Recall@1']:.2f}% | "
+-    f"R@3: {hybrid_results['Recall@3']:.2f}% | "
+-    f"R@5: {hybrid_results['Recall@5']:.2f}% | "
+-    f"R@10: {hybrid_results['Recall@10']:.2f}%"
+-)
+-
+-
+-# ============================================================
+-# ANSWER EVALUATION
+-# ============================================================
+-
+-print("\n========================================")
+-print("ANSWER EVALUATION")
+-print("========================================")
+-
+-
+-def normalize_text(text):
+-    """
+-    Normalize text so that small formatting differences
+-    do not affect evaluation.
+-    """
+-
+-    text = text.lower()
+-
+-    # Remove common punctuation
+-    punctuation = ".,!?;:()[]{}\"'"
+-
+-    for char in punctuation:
+-        text = text.replace(char, " ")
+-
+-    # Remove extra spaces
+-    text = " ".join(text.split())
+-
+-    return text
+-
+-def evaluate_answer(question, ground_truth):
+-    
+-    # Generate answer using your existing RAG system
+-    answer, retrieved_docs = answer_question(question)
+-
+-    normalized_answer = normalize_text(answer)
+-    normalized_ground_truth = normalize_text(ground_truth)
+-
+-    # Split ground truth into important words
+-    ground_truth_words = normalized_ground_truth.split()
+-
+-    # Count how many ground-truth words appear in the answer
+-    matched_words = 0
+-
+-    for word in ground_truth_words:
+-
+-        if word in normalized_answer:
+-            matched_words += 1
+-
+-    if len(ground_truth_words) == 0:
+-        score = 0
+-
+-    else:
+-        score = (
+-            matched_words /
+-            len(ground_truth_words)
+-        ) * 100
+-
+-    return score, answer
+-
+-
+-answer_scores = []
+-
+-for item in evaluation_dataset:
+-
+-    question = item["question"]
+-    ground_truth = item["ground_truth"]
+-
+-    # Skip questions where there is no answer
+-    if not ground_truth:
+-        continue
+-
+-    score, answer = evaluate_answer(
+-        question,
+-        ground_truth
+-    )
+-
+-    answer_scores.append(score)
+-
+-    print("\n----------------------------------------")
+-    print("Question:")
+-    print(question)
+-
+-    print("\nExpected:")
+-    print(ground_truth)
+-
+-    print("\nGenerated:")
+-    print(answer)
+-
+-    print(f"\nScore: {score:.2f}%")
+-    
+-    average_answer_score = (
+-    sum(answer_scores) /
+-    len(answer_scores)
+-)
+-
+-print("\n========================================")
+-print("ANSWER EVALUATION RESULTS")
+-print("========================================")
+-
+-print(
+-    f"Evaluated answers : {len(answer_scores)}"
+-)
+-
+-print(
+-    f"Average score     : {average_answer_score:.2f}%"
+-)
+-
+-
+-# ============================================================
+-# LLM-BASED ANSWER EVALUATION
+-# ============================================================
+-
+-def evaluate_answer_with_llm(question, ground_truth, generated_answer):
+-    
+-    evaluation_prompt = f"""
+-You are evaluating the answer generated by a RAG system
+-for a research paper.
+-
+-Evaluate the generated answer against the ground-truth answer.
+-
+-QUESTION:
+-{question}
+-
+-GROUND-TRUTH ANSWER:
+-{ground_truth}
+-
+-GENERATED ANSWER:
+-{generated_answer}
+-
+-Evaluate the generated answer on:
+-
+-1. CORRECTNESS
+-- Does the answer give the correct information?
+-- Does it agree with the ground truth?
+-
+-2. COMPLETENESS
+-- Does it include the important information from the ground truth?
+-
+-Return ONLY this format:
+-
+-CORRECTNESS: <score from 0 to 1>
+-COMPLETENESS: <score from 0 to 1>
+-REASON: <one short sentence>
+-
+-Scoring:
+-1.0 = fully correct
+-0.5 = partially correct
+-0.0 = incorrect
+-"""
+-
+-    response = groq_client.chat.completions.create(
+-        model="openai/gpt-oss-120b",
+-        messages=[
+-            {
+-                "role": "user",
+-                "content": evaluation_prompt
+-            }
+-        ],
+-        temperature=0
+-    )
+-
+-    return response.choices[0].message.content
+-# ============================================================
+-# FULL LLM ANSWER EVALUATION
+-# ============================================================
+-
+-print("\n========================================")
+-print("FULL LLM ANSWER EVALUATION")
+-print("========================================")
+-
+-correctness_scores = []
+-completeness_scores = []
+-
+-for index, item in enumerate(evaluation_dataset):
+-
+-    question = item["question"]
+-    ground_truth = item["ground_truth"]
+-
+-    print("\n----------------------------------------")
+-    print(f"Evaluating question {index + 1}/{len(evaluation_dataset)}")
+-    print("----------------------------------------")
+-
+-    # Generate answer using ResearchLens
+-    generated_answer, retrieved_docs = answer_question(question)
+-
+-    # Evaluate generated answer
+-    evaluation_result = evaluate_answer_with_llm(
+-        question,
+-        ground_truth,
+-        generated_answer
+-    )
+-
+-    print("\nQuestion:")
+-    print(question)
+-
+-    print("\nGenerated Answer:")
+-    print(generated_answer)
+-
+-    print("\nLLM Evaluation:")
+-    print(evaluation_result)
+-
+-    # Extract scores
+-    try:
+-        lines = evaluation_result.splitlines()
+-
+-        correctness = None
+-        completeness = None
+-
+-        for line in lines:
+-
+-            if line.startswith("CORRECTNESS:"):
+-                correctness = float(
+-                    line.split(":")[1].strip()
+-                )
+-
+-            elif line.startswith("COMPLETENESS:"):
+-                completeness = float(
+-                    line.split(":")[1].strip()
+-                )
+-
+-        if correctness is not None:
+-            correctness_scores.append(correctness)
+-
+-        if completeness is not None:
+-            completeness_scores.append(completeness)
+-
+-    except Exception as e:
+-        print("Could not parse evaluation score:", e)
+-
+-
+-# ============================================================
+-# FINAL RESULTS
+-# ============================================================
+-
+-print("\n========================================")
+-print("LLM ANSWER EVALUATION RESULTS")
+-print("========================================")
+-
+-print(
+-    f"Questions evaluated : {len(correctness_scores)}"
+-)
+-
+-if correctness_scores:
+-
+-    average_correctness = (
+-        sum(correctness_scores)
+-        / len(correctness_scores)
+-    )
+-
+-    print(
+-        f"Average correctness : "
+-        f"{average_correctness:.2f}"
+-    )
+-
+-if completeness_scores:
+-
+-    average_completeness = (
+-        sum(completeness_scores)
+-        / len(completeness_scores)
+-    )
+-
+-    print(
+-        f"Average completeness: "
+-        f"{average_completeness:.2f}"
+-    )
+\ No newline at end of file
+diff --git a/pdf_reader.py b/pdf_reader.py
+deleted file mode 100644
+index 7300718..0000000
+--- a/pdf_reader.py
++++ /dev/null
+@@ -1,23 +0,0 @@
+-import os
+-from dotenv import load_dotenv
+-from llama_parse import LlamaParse
+-
+-load_dotenv()
+-
+-api_key = os.getenv("LLAMA_CLOUD_API_KEY")
+-
+-parser = LlamaParse(
+-    api_key=api_key,
+-    result_type="markdown"
+-)
+-
+-documents = parser.load_data("D:\\ResearchLens\\data\\DLP Detecting Sensitive Information Leakage.docx (1).pdf")
+-
+-print(type(documents))
+-print("Number of documents:", len(documents))
+-
+-for document in documents:
+-    print("Type:", type(document))
+-    print("Metadata:", document.metadata)
+-    print("Text length:", len(document.text))
+-    print("-" * 50)
+\ No newline at end of file
+diff --git a/requirements-api.txt b/requirements-api.txt
+new file mode 100644
+index 0000000..0c4ce95
+--- /dev/null
++++ b/requirements-api.txt
+@@ -0,0 +1,4 @@
++# Extra dependencies for the optional FastAPI service (app/main.py)
++-r requirements.txt
++fastapi
++uvicorn
+diff --git a/requirements.txt b/requirements.txt
+index 97291e8d7a164de681397724ef5a54713c5d853f..2afec9a855ef5d83ec06a038d7475b3cb4b627bd 100644
+GIT binary patch
+literal 298
+zcmY+9J5EF~3`KjdBGS}pkXQf$iDqcnfys07A`&~;&WPDP89vgZv#)imb5G$>lmd<c
+z=1SOGbr@IQh2thpd;vIxCrPstd#GH<yb42W*fFLibAuvM8pT44b-{g(E#I)$hvy)g
+z_Jt_^P{<|iSQq~{tsiJs(=n0WCs)7z%aji5K1*3L8PhR!`t)dHb#PMqRv_0(7i^HR
+nn#D9GDDr!J>v#8Hs}pgexcu0%X#d5|=a<zrlisdSR6gJfm*r~e
+
+literal 476
+zcmaKoTMmLS5Jm5|iA(8^i3_SIj|eSNG_ra1Oi`moO#_|IoVoM3UXn%)+R3X^tA^K7
+z3-y|?YDEP(ZMjF7pi_<-(Q+)u6ECo%j&K&Kup|GL499JG9_5E_2ie1xFIpa^LZ{AT
+z$Pv?j_s*5P5~qQl`}jshI<q<<Pc;1{ZTeqIH5wJC$(@vRRQ#cBM`t$W=&xsf+ot&j
+w-d4dr(`fPpHcgMdd51jfp3Dt>ue5&hiTrTizSVZvGo8?i*xg5k3SZPgH}r*5V*mgE
+
+-- 
+2.43.0
+
