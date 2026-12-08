@@ -1,0 +1,761 @@
+[
+  {
+    "id": "deep-bidirectional-transformers-01",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "type": "conceptual",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.3": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.7": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "faiss+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "deep-bidirectional-transformers-04",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "type": "comparison",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.3": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.7": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "faiss+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "deep-bidirectional-transformers-07",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "type": "method",
+    "faiss": {
+      "first_rank": 3,
+      "rr": 0.3333333333333333
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "hybrid@0.3": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "hybrid@0.7": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "faiss+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "deep-bidirectional-transformers-08",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "type": "comparison",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.3": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.7": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "faiss+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "deep-bidirectional-transformers-11",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "type": "method",
+    "faiss": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.3": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "hybrid@0.7": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "faiss+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "deep-bidirectional-transformers-12",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "type": "comparison",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.3": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.7": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "faiss+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "transformers-for-image-recognition-03",
+    "paper": "transformers-for-image-recognition.pdf",
+    "type": "method",
+    "faiss": {
+      "first_rank": null,
+      "rr": 0.0
+    },
+    "bm25": {
+      "first_rank": 7,
+      "rr": 0.14285714285714285
+    },
+    "hybrid": {
+      "first_rank": 10,
+      "rr": 0.1
+    },
+    "hybrid@0.3": {
+      "first_rank": null,
+      "rr": 0.0
+    },
+    "hybrid@0.7": {
+      "first_rank": 7,
+      "rr": 0.14285714285714285
+    },
+    "hybrid+rerank": {
+      "first_rank": 10,
+      "rr": 0.1
+    },
+    "faiss+rerank": {
+      "first_rank": null,
+      "rr": 0.0
+    }
+  },
+  {
+    "id": "transformers-for-image-recognition-06",
+    "paper": "transformers-for-image-recognition.pdf",
+    "type": "numerical",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.3": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.7": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "faiss+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "transformers-for-image-recognition-07",
+    "paper": "transformers-for-image-recognition.pdf",
+    "type": "method",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.3": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.7": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "faiss+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "transformers-for-image-recognition-08",
+    "paper": "transformers-for-image-recognition.pdf",
+    "type": "comparison",
+    "faiss": {
+      "first_rank": 8,
+      "rr": 0.125
+    },
+    "bm25": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "hybrid": {
+      "first_rank": 3,
+      "rr": 0.3333333333333333
+    },
+    "hybrid@0.3": {
+      "first_rank": 3,
+      "rr": 0.3333333333333333
+    },
+    "hybrid@0.7": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "hybrid+rerank": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "faiss+rerank": {
+      "first_rank": 2,
+      "rr": 0.5
+    }
+  },
+  {
+    "id": "transformers-for-image-recognition-09",
+    "paper": "transformers-for-image-recognition.pdf",
+    "type": "conceptual",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.3": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.7": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid+rerank": {
+      "first_rank": 3,
+      "rr": 0.3333333333333333
+    },
+    "faiss+rerank": {
+      "first_rank": 2,
+      "rr": 0.5
+    }
+  },
+  {
+    "id": "transformers-for-image-recognition-11",
+    "paper": "transformers-for-image-recognition.pdf",
+    "type": "method",
+    "faiss": {
+      "first_rank": null,
+      "rr": 0.0
+    },
+    "bm25": {
+      "first_rank": 4,
+      "rr": 0.25
+    },
+    "hybrid": {
+      "first_rank": 7,
+      "rr": 0.14285714285714285
+    },
+    "hybrid@0.3": {
+      "first_rank": null,
+      "rr": 0.0
+    },
+    "hybrid@0.7": {
+      "first_rank": 4,
+      "rr": 0.25
+    },
+    "hybrid+rerank": {
+      "first_rank": 7,
+      "rr": 0.14285714285714285
+    },
+    "faiss+rerank": {
+      "first_rank": null,
+      "rr": 0.0
+    }
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-01",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "type": "conceptual",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.3": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.7": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid+rerank": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "faiss+rerank": {
+      "first_rank": 2,
+      "rr": 0.5
+    }
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-02",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "type": "numerical",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 4,
+      "rr": 0.25
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.3": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.7": {
+      "first_rank": 3,
+      "rr": 0.3333333333333333
+    },
+    "hybrid+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "faiss+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-04",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "type": "comparison",
+    "faiss": {
+      "first_rank": null,
+      "rr": 0.0
+    },
+    "bm25": {
+      "first_rank": 3,
+      "rr": 0.3333333333333333
+    },
+    "hybrid": {
+      "first_rank": 7,
+      "rr": 0.14285714285714285
+    },
+    "hybrid@0.3": {
+      "first_rank": null,
+      "rr": 0.0
+    },
+    "hybrid@0.7": {
+      "first_rank": 6,
+      "rr": 0.16666666666666666
+    },
+    "hybrid+rerank": {
+      "first_rank": 3,
+      "rr": 0.3333333333333333
+    },
+    "faiss+rerank": {
+      "first_rank": null,
+      "rr": 0.0
+    }
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-05",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "type": "conceptual",
+    "faiss": {
+      "first_rank": 4,
+      "rr": 0.25
+    },
+    "bm25": {
+      "first_rank": 4,
+      "rr": 0.25
+    },
+    "hybrid": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "hybrid@0.3": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "hybrid@0.7": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "hybrid+rerank": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "faiss+rerank": {
+      "first_rank": 2,
+      "rr": 0.5
+    }
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-06",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "type": "numerical",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.3": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.7": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "faiss+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-07",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "type": "method",
+    "faiss": {
+      "first_rank": null,
+      "rr": 0.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 6,
+      "rr": 0.16666666666666666
+    },
+    "hybrid@0.3": {
+      "first_rank": null,
+      "rr": 0.0
+    },
+    "hybrid@0.7": {
+      "first_rank": 5,
+      "rr": 0.2
+    },
+    "hybrid+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "faiss+rerank": {
+      "first_rank": null,
+      "rr": 0.0
+    }
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-08",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "type": "comparison",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.3": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.7": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "hybrid+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "faiss+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "1_Machine-Learning-Survey-Paper-01",
+    "paper": "1_Machine-Learning-Survey-Paper.pdf",
+    "type": "conceptual",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.3": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.7": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "faiss+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "1_Machine-Learning-Survey-Paper-08",
+    "paper": "1_Machine-Learning-Survey-Paper.pdf",
+    "type": "comparison",
+    "faiss": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.3": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.7": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "faiss+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "1_Machine-Learning-Survey-Paper-10",
+    "paper": "1_Machine-Learning-Survey-Paper.pdf",
+    "type": "numerical",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.3": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.7": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "faiss+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "1_Machine-Learning-Survey-Paper-12",
+    "paper": "1_Machine-Learning-Survey-Paper.pdf",
+    "type": "comparison",
+    "faiss": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.3": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid@0.7": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "faiss+rerank": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  }
+]
