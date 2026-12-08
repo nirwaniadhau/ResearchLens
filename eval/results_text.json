@@ -1,0 +1,495 @@
+[
+  {
+    "id": "dlp-01",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "conceptual",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 3,
+      "rr": 0.3333333333333333
+    },
+    "hybrid": {
+      "first_rank": 2,
+      "rr": 0.5
+    }
+  },
+  {
+    "id": "dlp-02",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "numerical",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-03",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "factual",
+    "faiss": {
+      "first_rank": 4,
+      "rr": 0.25
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-04",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "factual",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-05",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "factual",
+    "faiss": {
+      "first_rank": 6,
+      "rr": 0.16666666666666666
+    },
+    "bm25": {
+      "first_rank": 3,
+      "rr": 0.3333333333333333
+    },
+    "hybrid": {
+      "first_rank": 6,
+      "rr": 0.16666666666666666
+    }
+  },
+  {
+    "id": "dlp-06",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "factual",
+    "faiss": {
+      "first_rank": 4,
+      "rr": 0.25
+    },
+    "bm25": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "hybrid": {
+      "first_rank": 6,
+      "rr": 0.16666666666666666
+    }
+  },
+  {
+    "id": "dlp-07",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "factual",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-08",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "conceptual",
+    "faiss": {
+      "first_rank": 4,
+      "rr": 0.25
+    },
+    "bm25": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-09",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "numerical",
+    "faiss": {
+      "first_rank": 4,
+      "rr": 0.25
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-10",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "numerical",
+    "faiss": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-11",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "numerical",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 3,
+      "rr": 0.3333333333333333
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-12",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "numerical",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-13",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "numerical",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-14",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "numerical",
+    "faiss": {
+      "first_rank": 6,
+      "rr": 0.16666666666666666
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-15",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "numerical",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-16",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "numerical",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-17",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "numerical",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-18",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "comparative",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 3,
+      "rr": 0.3333333333333333
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-19",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "comparative",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-20",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "numerical",
+    "faiss": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "bm25": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-21",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "factual",
+    "faiss": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "bm25": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-22",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "numerical",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-23",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "numerical",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-24",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "factual",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-25",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "comparative",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 6,
+      "rr": 0.16666666666666666
+    },
+    "hybrid": {
+      "first_rank": 4,
+      "rr": 0.25
+    }
+  },
+  {
+    "id": "dlp-26",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "conceptual",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-27",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "factual",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  },
+  {
+    "id": "dlp-28",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "conceptual",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 3,
+      "rr": 0.3333333333333333
+    },
+    "hybrid": {
+      "first_rank": 2,
+      "rr": 0.5
+    }
+  },
+  {
+    "id": "dlp-29",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "future-work",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 1,
+      "rr": 1.0
+    }
+  }
+]

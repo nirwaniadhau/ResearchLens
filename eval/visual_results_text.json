@@ -1,0 +1,155 @@
+[
+  {
+    "id": "dlp-v-01",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "visual",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": 3,
+      "rr": 0.3333333333333333
+    },
+    "hybrid": {
+      "first_rank": 2,
+      "rr": 0.5
+    }
+  },
+  {
+    "id": "dlp-v-02",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "visual",
+    "faiss": {
+      "first_rank": 2,
+      "rr": 0.5
+    },
+    "bm25": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "hybrid": {
+      "first_rank": 2,
+      "rr": 0.5
+    }
+  },
+  {
+    "id": "dlp-v-03",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "visual",
+    "faiss": {
+      "first_rank": null,
+      "rr": 0.0
+    },
+    "bm25": {
+      "first_rank": null,
+      "rr": 0.0
+    },
+    "hybrid": {
+      "first_rank": null,
+      "rr": 0.0
+    }
+  },
+  {
+    "id": "dlp-v-04",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "visual",
+    "faiss": {
+      "first_rank": null,
+      "rr": 0.0
+    },
+    "bm25": {
+      "first_rank": null,
+      "rr": 0.0
+    },
+    "hybrid": {
+      "first_rank": null,
+      "rr": 0.0
+    }
+  },
+  {
+    "id": "dlp-v-05",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "visual",
+    "faiss": {
+      "first_rank": null,
+      "rr": 0.0
+    },
+    "bm25": {
+      "first_rank": null,
+      "rr": 0.0
+    },
+    "hybrid": {
+      "first_rank": null,
+      "rr": 0.0
+    }
+  },
+  {
+    "id": "dlp-v-06",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "visual",
+    "faiss": {
+      "first_rank": 3,
+      "rr": 0.3333333333333333
+    },
+    "bm25": {
+      "first_rank": null,
+      "rr": 0.0
+    },
+    "hybrid": {
+      "first_rank": 6,
+      "rr": 0.16666666666666666
+    }
+  },
+  {
+    "id": "dlp-v-07",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "visual",
+    "faiss": {
+      "first_rank": 3,
+      "rr": 0.3333333333333333
+    },
+    "bm25": {
+      "first_rank": 5,
+      "rr": 0.2
+    },
+    "hybrid": {
+      "first_rank": 4,
+      "rr": 0.25
+    }
+  },
+  {
+    "id": "dlp-v-08",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "visual",
+    "faiss": {
+      "first_rank": 5,
+      "rr": 0.2
+    },
+    "bm25": {
+      "first_rank": 3,
+      "rr": 0.3333333333333333
+    },
+    "hybrid": {
+      "first_rank": 3,
+      "rr": 0.3333333333333333
+    }
+  },
+  {
+    "id": "dlp-v-09",
+    "paper": "sample_paper_dlp.pdf",
+    "type": "visual",
+    "faiss": {
+      "first_rank": 1,
+      "rr": 1.0
+    },
+    "bm25": {
+      "first_rank": null,
+      "rr": 0.0
+    },
+    "hybrid": {
+      "first_rank": 4,
+      "rr": 0.25
+    }
+  }
+]
