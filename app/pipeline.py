@@ -2,8 +2,9 @@ import pymupdf
 
 from app.ingestion.parser import parse_pdf
 from app.ingestion.visual_analyzer import (
-    create_gemini_client,
-    analyze_page_image
+    IngestionReport,
+    create_visual_analyzer,
+    page_has_figures
 )
 from app.ingestion.chunker import (
     create_documents,
@@ -24,7 +25,8 @@ from app.retrieval.hybrid import (
 )
 
 
-def build_index(pdf_path, embeddings=None, use_visuals=True):
+def build_index(pdf_path, embeddings=None, use_visuals=True,
+                return_report=False, analyzer=None):
     """
     Ingest a PDF and return the FAISS vector store.
     This is the single implementation of the ingestion
@@ -71,15 +73,17 @@ def build_index(pdf_path, embeddings=None, use_visuals=True):
     )
 
     # ========================================================
-    # 3. CREATE GEMINI CLIENT
+    # 3. VISUAL ANALYZER (cached, throttled, with fallbacks)
     # ========================================================
 
-    gemini_client = (
-        create_gemini_client() if use_visuals else None
-    )
+    report = IngestionReport()
 
-    print("✓ Gemini client initialized" if use_visuals
-          else "Visual analysis disabled (text-only)")
+    if use_visuals and analyzer is None:
+        analyzer = create_visual_analyzer()
+
+    if use_visuals and not analyzer.providers:
+        print("⚠ No vision provider configured (set GEMINI_API_KEY "
+              "and/or GROQ_API_KEY). Visual analysis will be skipped.")
 
     # ========================================================
     # 4. PROCESS VISUAL INFORMATION
@@ -93,104 +97,57 @@ def build_index(pdf_path, embeddings=None, use_visuals=True):
         pdf_path
     )
 
+    report.total_pages = len(pdf_document)
+
     page_contents = []
 
-    for page_index in range(
-        len(pdf_document)
-    ):
+    for page_index in range(len(pdf_document)):
 
-        page = pdf_document[
-            page_index
-        ]
-
+        page = pdf_document[page_index]
         page_number = page_index + 1
 
-        print(
-            f"\nProcessing page "
-            f"{page_number}/{len(pdf_document)}..."
-        )
-
-        # ----------------------------------------------------
-        # Text extracted by LlamaCloud
-        # ----------------------------------------------------
-
-        parsed_page = parsed_pages[
-            page_index
-        ]
-
-        page_text = parsed_page.markdown
-
-        # ----------------------------------------------------
-        # Detect images and drawings
-        # ----------------------------------------------------
-
-        images = page.get_images(
-            full=True
-        )
-
-        drawings = page.get_drawings()
-
-        has_visuals = use_visuals and (
-            len(images) > 0
-            or len(drawings) > 0
-        )
+        parsed_page = parsed_pages[page_index]
 
         visual_description = ""
 
-        # ----------------------------------------------------
-        # Analyze visual information with Gemini
-        # ----------------------------------------------------
+        if use_visuals and page_has_figures(page):
 
-        if has_visuals:
+            pix = page.get_pixmap(matrix=pymupdf.Matrix(2, 2))
+            result = analyzer.describe_page(pix.tobytes("png"))
 
-            pix = page.get_pixmap(
-                matrix=pymupdf.Matrix(
-                    2,
-                    2
+            if result.status == "failed":
+                report.failed_pages.append(page_number)
+                print(f"Page {page_number}: ⚠ visual analysis FAILED "
+                      "(text only)")
+            else:
+                visual_description = result.text
+                if result.status == "ok":
+                    report.described += 1
+                elif result.status == "cached":
+                    report.cached += 1
+                else:
+                    report.no_visual += 1
+                key = result.provider or "none"
+                report.by_provider[key] = (
+                    report.by_provider.get(key, 0) + 1
                 )
-            )
-
-            image_bytes = pix.tobytes(
-                "png"
-            )
-
-            try:
-                visual_description = analyze_page_image(
-                    gemini_client,
-                    image_bytes
-                )
-                print("✓ Visual analysis completed")
-
-            except Exception as e:
-                print(
-                    f"⚠ Visual analysis failed on page {page_number}: {e}. "
-                    "Continuing with text only."
-                )
-                visual_description = ""
-            print(
-                "✓ Visual analysis completed"
-            )
-
+                print(f"Page {page_number}: {result.status} "
+                      f"({result.provider or 'n/a'})")
         else:
-
-            print(
-                "No significant visuals detected"
-            )
+            report.skipped_no_figures += 1
 
         page_contents.append(
             {
                 "page_number": page_number,
-                "text": page_text,
-                "visual_description":
-                    visual_description
+                "text": parsed_page.markdown,
+                "visual_description": visual_description
             }
         )
 
     pdf_document.close()
 
-    print(
-        "\n✓ Visual processing completed"
-    )
+    if use_visuals:
+        print("\n" + report.summary())
 
     # ========================================================
     # 5. CREATE DOCUMENTS
@@ -236,6 +193,9 @@ def build_index(pdf_path, embeddings=None, use_visuals=True):
     print("DOCUMENT PROCESSING COMPLETE")
     print("========================================")
 
+    if return_report:
+        return vector_store, report
+
     return vector_store
 
 
@@ -257,13 +217,18 @@ def build_hybrid_retriever(vector_store, k=3):
     )
 
 
-def build_retrieval_pipeline(pdf_path):
+def build_retrieval_pipeline(pdf_path, return_report=False):
     """
-    Process an uploaded PDF and return the complete
-    hybrid retriever. (Signature unchanged: used by
-    streamlit_app.py.)
+    Process an uploaded PDF and return the complete hybrid retriever.
+    With return_report=True returns (retriever, IngestionReport) so the
+    caller can warn about pages whose visual analysis failed.
     """
 
-    vector_store = build_index(pdf_path)
+    vector_store, report = build_index(pdf_path, return_report=True)
 
-    return build_hybrid_retriever(vector_store)
+    retriever = build_hybrid_retriever(vector_store)
+
+    if return_report:
+        return retriever, report
+
+    return retriever
