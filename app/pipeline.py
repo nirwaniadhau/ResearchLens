@@ -24,10 +24,11 @@ from app.retrieval.hybrid import (
 )
 
 
-def build_retrieval_pipeline(pdf_path):
+def build_index(pdf_path, embeddings=None):
     """
-    Process an uploaded PDF and create the complete
-    hybrid retrieval pipeline.
+    Ingest a PDF and return the FAISS vector store.
+    This is the single implementation of the ingestion
+    flow, shared by the Streamlit app and the CLI.
 
     PDF
       ↓
@@ -39,11 +40,7 @@ def build_retrieval_pipeline(pdf_path):
       ↓
     Chunks
       ↓
-    FAISS
-      ↓
-    BM25
-      ↓
-    Hybrid Retriever
+    FAISS vector store
     """
 
     print("\n========================================")
@@ -54,7 +51,8 @@ def build_retrieval_pipeline(pdf_path):
     # 1. CREATE EMBEDDING MODEL
     # ========================================================
 
-    embeddings = create_embedding_model()
+    if embeddings is None:
+        embeddings = create_embedding_model()
 
     print("✓ Embedding model loaded")
 
@@ -231,35 +229,38 @@ def build_retrieval_pipeline(pdf_path):
         "✓ FAISS vector store created"
     )
 
-    # ========================================================
-    # 8. CREATE BM25
-    # ========================================================
-
-    bm25_retriever = create_bm25_retriever(
-        vector_store,
-        k=3
-    )
-
-    print(
-        "✓ BM25 retriever created"
-    )
-
-    # ========================================================
-    # 9. CREATE HYBRID RETRIEVER
-    # ========================================================
-
-    hybrid_retriever = create_hybrid_retriever(
-        vector_store,
-        bm25_retriever,
-        k=3
-    )
-
-    print(
-        "✓ Hybrid retriever created"
-    )
-
     print("\n========================================")
     print("DOCUMENT PROCESSING COMPLETE")
     print("========================================")
 
-    return hybrid_retriever
+    return vector_store
+
+
+def build_hybrid_retriever(vector_store, k=3):
+    """
+    Build the BM25 + FAISS hybrid retriever from an
+    existing vector store (freshly built or loaded).
+    """
+
+    bm25_retriever = create_bm25_retriever(
+        vector_store,
+        k=k
+    )
+
+    return create_hybrid_retriever(
+        vector_store,
+        bm25_retriever,
+        k=k
+    )
+
+
+def build_retrieval_pipeline(pdf_path):
+    """
+    Process an uploaded PDF and return the complete
+    hybrid retriever. (Signature unchanged: used by
+    streamlit_app.py.)
+    """
+
+    vector_store = build_index(pdf_path)
+
+    return build_hybrid_retriever(vector_store)

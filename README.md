@@ -164,7 +164,7 @@ When a user asks a question:
 
 ResearchLens includes an evaluation dataset to compare the performance of different retrieval strategies.
 
-The following results were recorded on 29 answerable evaluation queries.
+The following results were recorded on 29 answerable evaluation queries written for a **single 10-page paper** (`data/sample_paper_dlp.pdf`). Relevance is judged at **page level**, so these numbers are indicative, not a general benchmark. A larger multi-paper, passage-level evaluation is planned.
 
 | Retrieval Strategy   |  Recall\@1 | Recall\@3 |
 | -------------------- | ---------: | --------: |
@@ -187,35 +187,36 @@ These results demonstrate the benefit of combining semantic and lexical retrieva
 
 ## 📂 Project Structure
 
-```text
+```
 ResearchLens/
-│
-├── .streamlit/
-│   └── config.toml
-│
 ├── app/
 │   ├── ingestion/
-│   │
+│   │   ├── parser.py            # LlamaCloud PDF parsing
+│   │   ├── visual_analyzer.py   # Gemini page-visual analysis
+│   │   └── chunker.py           # page documents + chunking
 │   ├── retrieval/
-│   │
+│   │   ├── embeddings.py        # Sentence Transformers
+│   │   ├── faiss_store.py       # dense index
+│   │   ├── bm25.py              # keyword index
+│   │   └── hybrid.py            # EnsembleRetriever
 │   ├── generation/
-│   │   └── llm.py
-│   │
+│   │   └── llm.py               # prompt building + Groq call
 │   ├── evaluation/
-│   │   ├── answer_eval.py
-│   │   └── retrieval_eval.py
-│   │
-│   ├── pipeline.py
-│   └── main.py
+│   │   ├── retrieval_eval.py    # Recall@K
+│   │   └── answer_eval.py       # lexical overlap + LLM judge
+│   ├── pipeline.py              # ingestion -> retriever (shared)
+│   └── main.py                  # optional FastAPI service
 │
 ├── data/
-├── evaluation/
-├── tests/
-│
+│   └── sample_paper_dlp.pdf     # paper used for the evaluation set
+├── .streamlit/config.toml
+├── .devcontainer/
 ├── evaluation_dataset.json
+├── main.py                      # command-line interface
+├── streamlit_app.py             # web UI
 ├── requirements.txt
-├── streamlit_app.py
-└── README.md
+├── requirements-api.txt
+└── .env.example
 ```
 
 ---
@@ -264,9 +265,13 @@ pip install -r requirements.txt
 
 ### 4. Configure Environment Variables
 
-Create a `.env` file in the project root directory.
+Copy the template and fill in your keys:
 
-Add your API credentials:
+```
+cp .env.example .env      # Windows: copy .env.example .env
+```
+
+The file needs these credentials:
 
 ```env
 LLAMA_CLOUD_API_KEY=your_llama_cloud_api_key
@@ -280,11 +285,26 @@ GROQ_API_KEY=your_groq_api_key
 
 ### 5. Run the Application
 
-```bash
+**Web app (Streamlit):**
+
+```
 streamlit run streamlit_app.py
 ```
 
-Open the local URL displayed in the terminal to access ResearchLens.
+**Command line** (ingests the PDF once, saves the index, then chats):
+
+```
+python main.py data/sample_paper_dlp.pdf
+python main.py data/sample_paper_dlp.pdf --rebuild      # force re-ingestion
+python main.py data/sample_paper_dlp.pdf --index-only   # build index, no chat
+```
+
+**REST API** (needs an index from the CLI step above):
+
+```
+pip install -r requirements-api.txt
+uvicorn app.main:app --reload
+```
 
 ---
 
