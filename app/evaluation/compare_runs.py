@@ -54,13 +54,19 @@ def main():
     ap.add_argument("baseline_json")
     ap.add_argument("candidate_json")
     ap.add_argument("--strategy", default="hybrid",
-                    choices=["faiss", "bm25", "hybrid"])
+                    help="strategy to read from the baseline file")
+    ap.add_argument("--candidate-strategy", default=None,
+                    help="strategy to read from the candidate file "
+                         "(default: same as --strategy). Pass the same file "
+                         "twice to compare two strategies from one run.")
     args = ap.parse_args()
 
-    load = lambda p: per_question(json.load(open(p, encoding="utf-8")),
-                                  args.strategy)
-    stats = paired_stats(load(args.baseline_json), load(args.candidate_json))
-    print(f"{args.strategy}: candidate minus baseline over "
+    load = lambda p, strat: per_question(
+        json.load(open(p, encoding="utf-8")), strat)
+    candidate = args.candidate_strategy or args.strategy
+    stats = paired_stats(load(args.baseline_json, args.strategy),
+                         load(args.candidate_json, candidate))
+    print(f"{candidate} minus {args.strategy}, over "
           f"{stats['n']} paired questions")
     print("| Metric | mean diff | 95% CI | better / worse / same |")
     print("|---|---|---|---|")

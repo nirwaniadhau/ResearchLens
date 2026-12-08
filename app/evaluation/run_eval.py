@@ -21,6 +21,7 @@ Unanswerable questions are skipped for retrieval metrics.
 import argparse
 import json
 import os
+import time
 from collections import defaultdict
 
 from app.evaluation.metrics import (
@@ -29,7 +30,7 @@ from app.evaluation.metrics import (
 from app.evaluation.passage_match import contains_terms, covered_evidence
 
 MAX_K = 10
-STRATEGIES = ("faiss", "bm25", "hybrid")
+DEFAULT_STRATEGIES = ("faiss", "bm25", "hybrid")
 
 
 def load_dataset(path):
@@ -95,23 +96,52 @@ def get_vector_store(paper_path, cache_dir, use_visuals, embeddings,
     return store
 
 
-def make_retrievers(store, k=MAX_K):
-    from app.retrieval.bm25 import create_bm25_retriever
+def build_strategy(name, store, bm25, reranker, k=MAX_K):
+    """
+    Strategy names:
+      faiss | bm25 | hybrid | hybrid@0.3   (number = BM25 weight, FAISS gets
+                                             the rest; plain 'hybrid' = 0.5)
+      any of the above + '+rerank'          cross-encoder reorders the pool
+    """
     from app.retrieval.hybrid import create_hybrid_retriever
+    from app.retrieval.reranker import RerankingRetriever
+
+    rerank = name.endswith("+rerank")
+    base = name[: -len("+rerank")] if rerank else name
+
+    if base == "faiss":
+        retriever = store.as_retriever(search_kwargs={"k": k})
+    elif base == "bm25":
+        retriever = bm25
+    elif base.split("@")[0] == "hybrid":
+        w = float(base.split("@")[1]) if "@" in base else 0.5
+        retriever = create_hybrid_retriever(
+            store, bm25, k=k, weights=(round(1 - w, 6), w))
+    else:
+        raise ValueError(f"Unknown strategy: {name}")
+
+    return RerankingRetriever(retriever, reranker, top_n=k) if rerank \
+        else retriever
+
+
+def make_retrievers(store, strategies=DEFAULT_STRATEGIES, reranker=None,
+                    k=MAX_K):
+    from app.retrieval.bm25 import create_bm25_retriever
 
     bm25 = create_bm25_retriever(store, k=k)
-    return {
-        "faiss": store.as_retriever(search_kwargs={"k": k}),
-        "bm25": bm25,
-        "hybrid": create_hybrid_retriever(store, bm25, k=k),
-    }
+    return {name: build_strategy(name, store, bm25, reranker, k)
+            for name in strategies}
 
 
 def evaluate(dataset, papers_dir, cache_dir, use_visuals, ks, threshold,
-             allow_partial=False):
+             allow_partial=False, strategies=DEFAULT_STRATEGIES):
     from app.retrieval.embeddings import create_embedding_model
 
     embeddings = create_embedding_model()
+    reranker = None
+    if any(n.endswith("+rerank") for n in strategies):
+        from app.retrieval.reranker import create_cross_encoder
+        reranker = create_cross_encoder()
     by_paper = defaultdict(list)
     for item in dataset:
         if item.get("answerable", True) and (
@@ -120,7 +150,8 @@ def evaluate(dataset, papers_dir, cache_dir, use_visuals, ks, threshold,
         ):
             by_paper[item.get("paper", "")].append(item)
 
-    per_strategy = {s: [] for s in STRATEGIES}   # question score dicts
+    per_strategy = {s: [] for s in strategies}   # question score dicts
+    latency = {s: [] for s in strategies}        # seconds per query
     detail = []
 
     for paper, items in by_paper.items():
@@ -128,13 +159,15 @@ def evaluate(dataset, papers_dir, cache_dir, use_visuals, ks, threshold,
         print(f"\n== {paper}: {len(items)} questions")
         store = get_vector_store(path, cache_dir, use_visuals, embeddings,
                                  allow_partial)
-        retrievers = make_retrievers(store)
+        retrievers = make_retrievers(store, strategies, reranker)
 
         for item in items:
             row = {"id": item["id"], "paper": paper,
                    "type": item.get("question_type", "unknown")}
             for name, retriever in retrievers.items():
+                started = time.perf_counter()
                 docs = retriever.invoke(item["question"])[:MAX_K]
+                latency[name].append(time.perf_counter() - started)
                 covered, n_ev = covered_sets(docs, item, threshold)
                 sc = score_question(covered, n_ev, ks)
                 sc["type"] = row["type"]
@@ -143,7 +176,7 @@ def evaluate(dataset, papers_dir, cache_dir, use_visuals, ks, threshold,
                              "rr": sc["rr"]}
             detail.append(row)
 
-    return per_strategy, detail
+    return per_strategy, detail, latency
 
 
 def relevance_label(dataset):
@@ -166,13 +199,14 @@ def relevance_label(dataset):
 def by_type_table(per_strategy, ks):
     kk = ks[0] if 1 not in ks else 1
     lines = ["| Question type | n | " +
-             " | ".join(f"{s} Hit@{kk}" for s in STRATEGIES) + " |",
-             "|---|---|" + "---|" * len(STRATEGIES)]
-    types = sorted({q["type"] for q in per_strategy["hybrid"]})
+             " | ".join(f"{s} Hit@{kk}" for s in per_strategy) + " |",
+             "|---|---|" + "---|" * len(per_strategy)]
+    first = next(iter(per_strategy))
+    types = sorted({q["type"] for q in per_strategy[first]})
     for t in types:
         cells = []
         n = 0
-        for s in STRATEGIES:
+        for s in per_strategy:
             qs = [q for q in per_strategy[s] if q["type"] == t]
             n = len(qs)
             cells.append(f"{mean(q['hit'][kk] for q in qs)*100:.0f}%")
@@ -189,6 +223,8 @@ def main():
                     help="Text-only ingestion (ablation: no Gemini)")
     ap.add_argument("--allow-partial", action="store_true",
                     help="Cache the index even if some figure pages failed")
+    ap.add_argument("--strategies", nargs="+", default=list(DEFAULT_STRATEGIES),
+                    help="e.g. faiss bm25 hybrid hybrid@0.3 hybrid+rerank")
     ap.add_argument("--ks", type=int, nargs="+", default=[1, 3, 5])
     ap.add_argument("--threshold", type=float, default=0.7)
     ap.add_argument("--out", default="eval/results")
@@ -198,15 +234,15 @@ def main():
     load_dotenv()
 
     dataset = load_dataset(args.dataset)
-    per_strategy, detail = evaluate(
+    per_strategy, detail, latency = evaluate(
         dataset, args.papers_dir, args.cache_dir,
         not args.no_visuals, args.ks, args.threshold,
-        args.allow_partial
+        args.allow_partial, tuple(args.strategies)
     )
 
     metric_names = [f"Hit@{k}" for k in args.ks] + ["MRR"]
     agg = {s: aggregate(q, args.ks) for s, q in per_strategy.items()}
-    n_q = len(per_strategy["hybrid"])
+    n_q = len(next(iter(per_strategy.values())))
     n_papers = len({d["paper"] for d in detail})
     mode = "text-only" if args.no_visuals else "text + visuals"
 
@@ -216,6 +252,8 @@ def main():
         f"Relevance: {relevance_label(dataset)}. "
         "Values are mean (95% bootstrap CI).",
         "", markdown_table(agg, metric_names), "",
+        "Mean retrieval latency per query: " + ", ".join(
+            f"{s} {mean(v) * 1000:.0f} ms" for s, v in latency.items()), "",
         "## By question type", "", by_type_table(per_strategy, args.ks),
     ]
     text = "\n".join(report)

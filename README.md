@@ -189,6 +189,17 @@ python -m app.evaluation.run_eval --dataset eval/dataset.json --papers-dir data/
 python -m app.evaluation.run_eval --no-visuals
 ```
 
+### Comparing retrieval strategies (hybrid weights, reranking)
+
+Strategies are chosen by name: `faiss`, `bm25`, `hybrid`, `hybrid@0.3` (BM25 weight 0.3), and a `+rerank` suffix that lets a cross-encoder (`RERANKER_MODEL`, default `cross-encoder/ms-marco-MiniLM-L-6-v2`) reorder the candidates.
+
+```
+python -m app.evaluation.run_eval --strategies faiss hybrid hybrid@0.3 hybrid@0.7 hybrid+rerank faiss+rerank --out eval/strategies
+python -m app.evaluation.compare_runs eval/strategies_mm.json eval/strategies_mm.json --strategy hybrid --candidate-strategy hybrid+rerank
+```
+
+The report includes mean retrieval latency per query, since reranking trades speed for ranking quality. Evaluate on both the text questions and `eval/visual_questions.json`, and only adopt a setting that does not hurt either.
+
 ### Do the visuals help? (figure-only questions)
 
 `eval/visual_questions.json` asks about facts that appear **only in figures** (e.g. which state issued the sample licence, what the architecture diagram contains). A chunk is relevant if it states those facts, so a text-only index cannot score unless the parser already captured the figure text.
@@ -239,7 +250,8 @@ ResearchLens/
 │   │   ├── embeddings.py        # Sentence Transformers
 │   │   ├── faiss_store.py       # dense index
 │   │   ├── bm25.py              # keyword index
-│   │   └── hybrid.py            # EnsembleRetriever
+│   │   ├── hybrid.py            # EnsembleRetriever (configurable weights)
+│   │   └── reranker.py          # cross-encoder reranking
 │   ├── generation/
 │   │   ├── query_rewriter.py    # follow-up -> standalone query
 │   │   └── llm.py               # prompt building + Groq call
