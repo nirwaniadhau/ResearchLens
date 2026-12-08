@@ -1,0 +1,318 @@
+[
+  {
+    "id": "deep-bidirectional-transformers-01",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "question": "What objectives have prior work used to train sentence representations?",
+    "ground_truth": "ranking candidate next sentences, left-to-right generation of next-sentence words, and denoising auto-encoder objectives",
+    "evidence": [
+      "To train sentence representations, prior work has used objectives to rank candidate next sentences (Jernite et al., 2017; Logeswaran and Lee, 2018), left-to-right generation of next sentence words given a representation of the previous sentence (Kiros et al., 2015), or denoising auto-encoder derived objectives (Hill et al., 2016)."
+    ],
+    "question_type": "conceptual",
+    "answerable": true,
+    "reviewed": true
+  },
+  {
+    "id": "deep-bidirectional-transformers-04",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "question": "Which approach requires more computational resources, training separate LTR and RTL models or a single bidirectional model?",
+    "ground_truth": "training separate LTR and RTL models",
+    "evidence": [
+      "this is twice as expensive as a single bidirectional model"
+    ],
+    "question_type": "comparison",
+    "answerable": true,
+    "reviewed": true
+  },
+  {
+    "id": "deep-bidirectional-transformers-07",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "question": "In BERT fine-tuning, what is done with the token representations for token-level tasks?",
+    "ground_truth": "They are fed into an output layer for token-level tasks",
+    "evidence": [
+      "At the output, the token representations are fed into an output layer for token-level tasks, such as sequence tagging or question answering."
+    ],
+    "question_type": "method",
+    "answerable": true,
+    "reviewed": true
+  },
+  {
+    "id": "deep-bidirectional-transformers-08",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "question": "Which replacement option is applied more often to a chosen token: using the [MASK] token or leaving the token unchanged?",
+    "ground_truth": "[MASK] token",
+    "evidence": [
+      "we replace the $i$-th token with (1) the [MASK] token 80% of the time (2) a random token 10% of the time (3) the unchanged $i$-th token 10% of the time."
+    ],
+    "question_type": "comparison",
+    "answerable": true,
+    "reviewed": true
+  },
+  {
+    "id": "deep-bidirectional-transformers-u01",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "question": "How many GPU-hours did the authors spend pre-training BERT-Large?",
+    "ground_truth": "NOT ANSWERABLE FROM THE PAPER",
+    "evidence": [],
+    "question_type": "unanswerable",
+    "answerable": false,
+    "reviewed": true
+  },
+  {
+    "id": "deep-bidirectional-transformers-11",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "question": "What remained constant in the training setup when varying the number of layers, hidden units, and attention heads of BERT models?",
+    "ground_truth": "the same hyperparameters and training procedure as described previously",
+    "evidence": [
+      "We trained a number of BERT models with a differing number of layers, hidden units, and attention heads, while otherwise using the same hyperparameters and training procedure as described previously."
+    ],
+    "question_type": "method",
+    "answerable": true,
+    "reviewed": true
+  },
+  {
+    "id": "deep-bidirectional-transformers-12",
+    "paper": "deep-bidirectional-transformers.pdf",
+    "question": "How does BERT handle text pairs differently from approaches that encode each sentence independently before applying cross attention?",
+    "ground_truth": "BERT encodes concatenated text pairs with self-attention, unifying encoding and cross‑attention, whereas the common pattern encodes each text independently then applies bidirectional cross attention.",
+    "evidence": [
+      "BERT instead uses the self-attention mechanism to unify these two stages, as encoding a concatenated text pair with self-attention effectively includes bidirectional cross attention between two sentences."
+    ],
+    "question_type": "comparison",
+    "answerable": true,
+    "reviewed": true
+  },
+  {
+    "id": "transformers-for-image-recognition-03",
+    "paper": "transformers-for-image-recognition.pdf",
+    "question": "How does the Vision Transformer adapt a standard Transformer for image classification?",
+    "ground_truth": "By splitting the image into patches and feeding their linear embeddings as a token sequence to the Transformer.",
+    "evidence": [
+      "To do so, we split an image into patches and provide the sequence of linear embeddings of these patches as an input to a Transformer."
+    ],
+    "question_type": "method",
+    "answerable": true,
+    "reviewed": true
+  },
+  {
+    "id": "transformers-for-image-recognition-06",
+    "paper": "transformers-for-image-recognition.pdf",
+    "question": "In the masked patch prediction self-supervised pre-training experiment, after how many pre-training steps did the authors observe diminishing returns on downstream performance?",
+    "ground_truth": "100k",
+    "evidence": [
+      "we observed diminishing returns on downstream performance after 100k pretraining steps"
+    ],
+    "question_type": "numerical",
+    "answerable": true,
+    "reviewed": true
+  },
+  {
+    "id": "transformers-for-image-recognition-07",
+    "paper": "transformers-for-image-recognition.pdf",
+    "question": "In the hybrid ResNet + ViT models, what modification to the ResNet50 backbone gives a 4x longer sequence length for the ViT?",
+    "ground_truth": "They remove stage 4, add the same number of layers to stage 3, and use the output of this extended stage 3.",
+    "evidence": [
+      "remove stage 4, place the same number of layers in stage 3 (keeping the total number of layers), and take the output of this extended stage 3."
+    ],
+    "question_type": "method",
+    "answerable": true,
+    "reviewed": true
+  },
+  {
+    "id": "transformers-for-image-recognition-08",
+    "paper": "transformers-for-image-recognition.pdf",
+    "question": "Which model outperforms BiT-R152x4 on the Natural and Structured task groups?",
+    "ground_truth": "ViT-H/14",
+    "evidence": [
+      "ViT-H/14 outperforms BiT-R152x4, and other methods, on the *Natural* and *Structured* tasks."
+    ],
+    "question_type": "comparison",
+    "answerable": true,
+    "reviewed": true
+  },
+  {
+    "id": "transformers-for-image-recognition-u01",
+    "paper": "transformers-for-image-recognition.pdf",
+    "question": "What was the total training cost in dollars for the largest Vision Transformer?",
+    "ground_truth": "NOT ANSWERABLE FROM THE PAPER",
+    "evidence": [],
+    "question_type": "unanswerable",
+    "answerable": false,
+    "reviewed": true
+  },
+  {
+    "id": "transformers-for-image-recognition-09",
+    "paper": "transformers-for-image-recognition.pdf",
+    "question": "Which model outperforms BiT-L on all tasks while using substantially less computational resources to train?",
+    "ground_truth": "ViT-L/16",
+    "evidence": [
+      "The smaller ViT-L/16 model pre-trained on JFT-300M outperforms BiT-L (which is pre-trained on the same dataset) on all tasks, while requiring substantially less computational resources to train."
+    ],
+    "question_type": "conceptual",
+    "answerable": true,
+    "reviewed": true
+  },
+  {
+    "id": "transformers-for-image-recognition-11",
+    "paper": "transformers-for-image-recognition.pdf",
+    "question": "What optimizer and batch size are used when fine-tuning the Vision Transformer and baseline models?",
+    "ground_truth": "SGD with momentum and a batch size of 512",
+    "evidence": [
+      "For fine-tuning we use SGD with momentum, batch size 512, for all models, see Appendix B.1.1."
+    ],
+    "question_type": "method",
+    "answerable": true,
+    "reviewed": true
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-01",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "question": "What drawback is associated with soft (neural) decision trees compared to traditional decision trees?",
+    "ground_truth": "Losing automatic feature selection often degrades performance.",
+    "evidence": [
+      "However, losing automatic feature selection often degrades performance."
+    ],
+    "question_type": "conceptual",
+    "answerable": true,
+    "reviewed": true
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-02",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "question": "How many parameters does TabNet have on the synthetic datasets Syn4-Syn6?",
+    "ground_truth": "31k",
+    "evidence": [
+      "TabNet is a single architecture, and its size is 26k for Syn1-Syn3 and 31k for Syn4-Syn6."
+    ],
+    "question_type": "numerical",
+    "answerable": true,
+    "reviewed": true
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-04",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "question": "Among the learned models compared on the Poker Hand induction dataset (excluding the hand-coded rule-based baseline), which achieves the best test accuracy?",
+    "ground_truth": "TabNet",
+    "evidence": [
+      "TabNet outperforms other methods, as it can perform highly-nonlinear processing with its depth, without overfitting thanks to instance-wise feature selection."
+    ],
+    "question_type": "comparison",
+    "answerable": true,
+    "reviewed": true
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-05",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "question": "On the synthetic dataset Syn2, which input features does TabNet select according to its feature importance masks?",
+    "ground_truth": "X3-X6",
+    "evidence": [
+      "E.g. for Syn2, only X<sub>3</sub>-X<sub>6</sub> are used."
+    ],
+    "question_type": "conceptual",
+    "answerable": true,
+    "reviewed": true
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-06",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "question": "On the mushroom edibility prediction dataset, what importance score ratio does TabNet assign to the \"Odor\" feature?",
+    "ground_truth": "43%",
+    "evidence": [
+      "TabNet assigns an importance score ratio of 43% for it, while other methods like LIME (Ribeiro, Singh, and Guestrin 2016), Integrated Gradients (Sundararajan, Taly, and Yan 2017) and DeepLift (Shrikumar, Greenside, and Kundaje 2017) assign less than 30% (Ibrahim et al. 2019)."
+    ],
+    "question_type": "numerical",
+    "answerable": true,
+    "reviewed": true
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-07",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "question": "What mechanism does TabNet employ to select a subset of features at each decision step?",
+    "ground_truth": "a sequential attention mechanism",
+    "evidence": [
+      "TabNet uses a sequential attention mechanism to choose a subset of semantically meaningful features to process at each decision step."
+    ],
+    "question_type": "method",
+    "answerable": true,
+    "reviewed": true
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-u01",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "question": "How many dollars did it cost to train TabNet?",
+    "ground_truth": "NOT ANSWERABLE FROM THE PAPER",
+    "evidence": [],
+    "question_type": "unanswerable",
+    "answerable": false,
+    "reviewed": true
+  },
+  {
+    "id": "attentive-interpretable-tabular-learning-08",
+    "paper": "attentive-interpretable-tabular-learning.pdf",
+    "question": "In TabNet's illustrative income-level prediction example, which two kinds of features do the two example decision blocks process?",
+    "ground_truth": "professional occupation and investments",
+    "evidence": [
+      "Two decision blocks shown as examples process features that are related to professional occupation and investments, respectively, in order to predict the income level."
+    ],
+    "question_type": "comparison",
+    "answerable": true,
+    "reviewed": true
+  },
+  {
+    "id": "1_Machine-Learning-Survey-Paper-01",
+    "paper": "1_Machine-Learning-Survey-Paper.pdf",
+    "question": "Which open source software library is used for numerical computation with data flow graphs and is popular in deep learning and computer vision?",
+    "ground_truth": "TensorFlow",
+    "evidence": [
+      "TensorFlow [115,181] is an open source software library for numerical computation using data flow graphs and is very popular in deep learning and computer vision."
+    ],
+    "question_type": "conceptual",
+    "answerable": true,
+    "reviewed": true
+  },
+  {
+    "id": "1_Machine-Learning-Survey-Paper-08",
+    "paper": "1_Machine-Learning-Survey-Paper.pdf",
+    "question": "In the survey's simple artificial neural network example with 4 hidden layers, what does the output layer do?",
+    "ground_truth": "It performs classification",
+    "evidence": [
+      "The last layer, namely the output layer, performs classification."
+    ],
+    "question_type": "comparison",
+    "answerable": true,
+    "reviewed": true
+  },
+  {
+    "id": "1_Machine-Learning-Survey-Paper-u01",
+    "paper": "1_Machine-Learning-Survey-Paper.pdf",
+    "question": "Does the survey discuss federated learning?",
+    "ground_truth": "NOT ANSWERABLE FROM THE PAPER",
+    "evidence": [],
+    "question_type": "unanswerable",
+    "answerable": false,
+    "reviewed": true
+  },
+  {
+    "id": "1_Machine-Learning-Survey-Paper-10",
+    "paper": "1_Machine-Learning-Survey-Paper.pdf",
+    "question": "In what year did Vapnik and Cortes propose the soft-margin approach for support vector machines?",
+    "ground_truth": "1995",
+    "evidence": [
+      "In 1995, Vapnik and Cortes proposed the soft-margin approach [38] where the maximum margin constraint is relaxed by introducing the slack variables which allows outliers of either class to be present on the other side of the hyperplane."
+    ],
+    "question_type": "numerical",
+    "answerable": true,
+    "reviewed": true
+  },
+  {
+    "id": "1_Machine-Learning-Survey-Paper-12",
+    "paper": "1_Machine-Learning-Survey-Paper.pdf",
+    "question": "Into which three broad categories can machine learning algorithms be classified?",
+    "ground_truth": "Supervised, unsupervised and semi-supervised algorithms",
+    "evidence": [
+      "Machine Learning algorithms can be broadly classified into three categories based on the properties, style of learning, and the way data are used [13]: supervised, unsupervised and semi-supervised algorithms."
+    ],
+    "question_type": "comparison",
+    "answerable": true,
+    "reviewed": true
+  }
+]
