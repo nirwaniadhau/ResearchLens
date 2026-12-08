@@ -177,3 +177,43 @@ def test_embedded_image_is_detected():
         pix.clear_with(120)
         page.insert_image(pymupdf.Rect(100, 200, 400, 420), pixmap=pix)
     assert page_has_figures(_pdf(draw)) is True
+
+
+# --- circuit breaker and provider order ---
+
+def test_provider_failing_twice_in_a_row_is_skipped_afterwards():
+    gemini = FakeProvider("gemini", [APIError("503 UNAVAILABLE", 503)])
+    groq = FakeProvider("groq", ["ok text"])
+    a, _ = analyzer(gemini, groq)
+    for page in (b"p1", b"p2", b"p3", b"p4"):
+        assert a.describe_page(page).provider == "groq"
+    # 2 pages x 3 attempts, then never touched again
+    assert gemini.calls == 6
+
+
+def test_success_resets_failure_streak():
+    gemini = FakeProvider("gemini", [
+        APIError("503", 503), APIError("503", 503), APIError("503", 503),
+        "fine",
+        APIError("503", 503), APIError("503", 503), APIError("503", 503),
+        "fine again"])
+    groq = FakeProvider("groq", ["from groq"])
+    a, _ = analyzer(gemini, groq)
+    providers = [a.describe_page(b"p%d" % i).provider for i in range(3)]
+    assert providers[0] == "groq"        # page 1 failed over to groq
+    assert "gemini" in providers[1]      # gemini was not disabled yet
+
+
+def test_bad_page_does_not_count_against_provider_health():
+    gemini = FakeProvider("gemini", [APIError("400 INVALID_ARGUMENT too large", 400)])
+    a, _ = analyzer(gemini)
+    for i in range(4):
+        a.describe_page(b"bad%d" % i)
+    assert [p.name for p in a.available] == ["gemini"]
+
+
+def test_provider_order_parsing():
+    from app.ingestion.visual_analyzer import provider_order
+    assert provider_order("groq") == ["groq"]
+    assert provider_order("Gemini, groq ,bogus") == ["gemini", "groq"]
+    assert provider_order("") == []

@@ -112,6 +112,9 @@ def build_index(pdf_path, embeddings=None, use_visuals=True,
 
         if use_visuals and page_has_figures(page):
 
+            print(f"Page {page_number}: analysing figures "
+                  f"({len(analyzer.available)} provider(s) available)...",
+                  flush=True)
             pix = page.get_pixmap(matrix=pymupdf.Matrix(2, 2))
             result = analyzer.describe_page(pix.tobytes("png"))
 

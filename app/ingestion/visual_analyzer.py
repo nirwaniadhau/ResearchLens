@@ -139,6 +139,9 @@ class RateLimiter:
     def wait(self):
         if self._last is not None:
             remaining = self.interval - (self.clock() - self._last)
+            if remaining > 3:
+                logger.warning("Throttling: waiting %.0fs to respect the "
+                               "rate limit", remaining)
             if remaining > 0:
                 self.sleep(remaining)
         self._last = self.clock()
@@ -195,6 +198,10 @@ class ProviderUnavailable(Exception):
     """Provider should not be used again during this run."""
 
 
+class PageError(RuntimeError):
+    """This page is the problem (e.g. too large), not the provider."""
+
+
 # ----------------------------------------------------------------------
 # 4. Providers
 # ----------------------------------------------------------------------
@@ -235,35 +242,48 @@ class GroqVisionProvider:
         return response.choices[0].message.content or ""
 
 
+def provider_order(value):
+    """'gemini,groq' -> ['gemini', 'groq']; unknown names are ignored."""
+    names = [n.strip().lower() for n in (value or "").split(",")]
+    return [n for n in names if n in ("gemini", "groq")]
+
+
 def build_default_providers():
     """
     Providers from environment variables:
-      GEMINI_API_KEY      enables Gemini
+      VISION_PROVIDERS    order to try, default "gemini,groq". Use "groq"
+                          to skip Gemini, or "gemini" to skip Groq.
+      GEMINI_API_KEY      needed for Gemini
       GEMINI_MODELS       comma-separated model ids, tried in order
                           (each model has its own free quota)
       GEMINI_RPM          requests/minute to allow (default 5)
-      GROQ_API_KEY        enables the Groq vision fallback
+      GROQ_API_KEY        needed for the Groq vision fallback
       GROQ_VISION_MODEL   default qwen/qwen3.6-27b; 'off' disables
       GROQ_VISION_RPM     default 10
     """
     providers = []
 
-    gemini_key = os.getenv("GEMINI_API_KEY")
-    if gemini_key:
-        from google import genai
-        client = genai.Client(api_key=gemini_key)
-        rpm = float(os.getenv("GEMINI_RPM", "5"))
-        models = os.getenv("GEMINI_MODELS", "gemini-3.8-flash").split(",")
-        providers += [GeminiProvider(client, m.strip(), rpm)
-                      for m in models if m.strip()]
+    for name in provider_order(os.getenv("VISION_PROVIDERS", "gemini,groq")):
+        if name == "gemini":
+            key = os.getenv("GEMINI_API_KEY")
+            if not key:
+                continue
+            from google import genai
+            client = genai.Client(api_key=key)
+            rpm = float(os.getenv("GEMINI_RPM", "5"))
+            models = os.getenv("GEMINI_MODELS", "gemini-3.8-flash").split(",")
+            providers += [GeminiProvider(client, m.strip(), rpm)
+                          for m in models if m.strip()]
 
-    groq_key = os.getenv("GROQ_API_KEY")
-    groq_model = os.getenv("GROQ_VISION_MODEL", "qwen/qwen3.6-27b")
-    if groq_key and groq_model.lower() != "off":
-        from groq import Groq
-        providers.append(GroqVisionProvider(
-            Groq(api_key=groq_key), groq_model,
-            float(os.getenv("GROQ_VISION_RPM", "10"))))
+        elif name == "groq":
+            key = os.getenv("GROQ_API_KEY")
+            model = os.getenv("GROQ_VISION_MODEL", "qwen/qwen3.6-27b")
+            if not key or model.lower() == "off":
+                continue
+            from groq import Groq
+            providers.append(GroqVisionProvider(
+                Groq(api_key=key), model,
+                float(os.getenv("GROQ_VISION_RPM", "10"))))
 
     return providers
 
@@ -313,7 +333,8 @@ class IngestionReport:
 
 class VisualAnalyzer:
     def __init__(self, providers, cache=None, max_attempts=3,
-                 sleep=time.sleep, clock=time.monotonic, max_wait=65):
+                 sleep=time.sleep, clock=time.monotonic, max_wait=65,
+                 max_consecutive_failures=2):
         self.providers = list(providers)
         self.cache = cache or PageCache(None)
         self.max_attempts = max_attempts
@@ -321,6 +342,8 @@ class VisualAnalyzer:
         self._limiters = {p.name: RateLimiter(p.rpm, clock, sleep)
                           for p in self.providers}
         self._disabled = {}          # provider name -> reason
+        self._streak = {p.name: 0 for p in self.providers}
+        self.max_consecutive_failures = max_consecutive_failures
 
     @property
     def available(self):
@@ -338,7 +361,7 @@ class VisualAnalyzer:
                 if kind in ("exhausted", "fatal"):
                     raise ProviderUnavailable(f"{kind}: {error}") from error
                 if kind == "bad_request":
-                    raise RuntimeError(f"bad request: {error}") from error
+                    raise PageError(f"bad request: {error}") from error
                 last_error = error
                 if attempt == self.max_attempts:
                     break
@@ -365,10 +388,23 @@ class VisualAnalyzer:
                 logger.warning("Disabling %s for this run: %s",
                                provider.name, error)
                 continue
+            except PageError as error:
+                logger.warning("%s cannot handle this page: %s",
+                               provider.name, error)
+                continue
             except Exception as error:
                 logger.warning("%s gave up on this page: %s",
                                provider.name, error)
+                self._streak[provider.name] += 1
+                if self._streak[provider.name] >= self.max_consecutive_failures:
+                    self._disabled[provider.name] = (
+                        f"failed {self._streak[provider.name]} pages in a row")
+                    logger.warning("Skipping %s for the rest of this run "
+                                   "(%s)", provider.name,
+                                   self._disabled[provider.name])
                 continue
+
+            self._streak[provider.name] = 0
 
             if text.lower().startswith(NO_VISUAL_MARKER) or not text:
                 text, status = "", "no_visual"

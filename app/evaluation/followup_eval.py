@@ -92,6 +92,8 @@ def main():
     ap.add_argument("--model", default=REWRITE_MODEL)
     ap.add_argument("--retriever", default="hybrid",
                     choices=["faiss", "bm25", "hybrid"])
+    ap.add_argument("--no-visuals", action="store_true",
+                    help="Text-only index (no vision calls)")
     ap.add_argument("--allow-partial", action="store_true",
                     help="Cache the index even if some figure pages failed")
     ap.add_argument("--ks", type=int, nargs="+", default=[1, 3, 5])
@@ -116,7 +118,7 @@ def main():
     retrievers = {}
     for paper in {d["paper"] for d in dataset}:
         store = get_vector_store(os.path.join(args.papers_dir, paper),
-                                 args.cache_dir, True, embeddings,
+                                 args.cache_dir, not args.no_visuals, embeddings,
                                  args.allow_partial)
         retrievers[paper] = make_retrievers(store)[args.retriever]
 
