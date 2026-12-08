@@ -1,0 +1,191 @@
+[
+  {
+    "id": "dlp-fu-01",
+    "paper": "sample_paper_dlp.pdf",
+    "history": [
+      {
+        "role": "user",
+        "content": "Which deep learning model does the paper use for steganalysis?"
+      },
+      {
+        "role": "assistant",
+        "content": "It uses EfficientNetV2-S with ImageNet-pretrained weights."
+      }
+    ],
+    "question": "What image size does it take as input?",
+    "evidence": [
+      "transformed via padding, center cropping/resizing to 256×256 pixels, and ImageNet-based normalization"
+    ],
+    "question_type": "numerical",
+    "followup_kind": "follow_up",
+    "answerable": true
+  },
+  {
+    "id": "dlp-fu-02",
+    "paper": "sample_paper_dlp.pdf",
+    "history": [
+      {
+        "role": "user",
+        "content": "What F1 scores did the steganalysis classes get?"
+      },
+      {
+        "role": "assistant",
+        "content": "Clean (0.985), LSB (0.866) and FFT (0.862) scored highest, while PVD (0.557) and DCT (0.435) were lower."
+      }
+    ],
+    "question": "Why were the last two so much worse?",
+    "evidence": [
+      "reflecting the subtler, more adaptive nature of these embedding techniques, which introduce smaller and less uniform distortions that are harder for the classifier to distinguish from clean images"
+    ],
+    "question_type": "conceptual",
+    "followup_kind": "follow_up",
+    "answerable": true
+  },
+  {
+    "id": "dlp-fu-03",
+    "paper": "sample_paper_dlp.pdf",
+    "history": [
+      {
+        "role": "user",
+        "content": "What OCR engine does the framework use?"
+      },
+      {
+        "role": "assistant",
+        "content": "It uses Tesseract OCR through pytesseract."
+      }
+    ],
+    "question": "Which words does it throw away?",
+    "evidence": [
+      "Words with a Tesseract confidence score below 60 (on a 0–100 scale) are discarded"
+    ],
+    "question_type": "numerical",
+    "followup_kind": "follow_up",
+    "answerable": true
+  },
+  {
+    "id": "dlp-fu-04",
+    "paper": "sample_paper_dlp.pdf",
+    "history": [
+      {
+        "role": "user",
+        "content": "How is the unified confidence score computed?"
+      },
+      {
+        "role": "assistant",
+        "content": "It is a weighted combination of the regex, NLP and OCR scores."
+      }
+    ],
+    "question": "What are the weights?",
+    "evidence": [
+      "unified_score = 0.50 × regex_score + 0.35 × nlp_score + 0.15 × ocr_score"
+    ],
+    "question_type": "numerical",
+    "followup_kind": "follow_up",
+    "answerable": true
+  },
+  {
+    "id": "dlp-fu-05",
+    "paper": "sample_paper_dlp.pdf",
+    "history": [
+      {
+        "role": "user",
+        "content": "How is the generated report protected?"
+      },
+      {
+        "role": "assistant",
+        "content": "It is encrypted by default."
+      }
+    ],
+    "question": "With what algorithm, and where is the key kept?",
+    "evidence": [
+      "this report is encrypted using Fernet symmetric encryption (AES-128-CBC with HMAC-SHA256 authentication) from the Python cryptography library, with the key generated on first run and stored separately from the report"
+    ],
+    "question_type": "method",
+    "followup_kind": "follow_up",
+    "answerable": true
+  },
+  {
+    "id": "dlp-fu-06",
+    "paper": "sample_paper_dlp.pdf",
+    "history": [
+      {
+        "role": "user",
+        "content": "How does the paper detect LSB hidden data?"
+      },
+      {
+        "role": "assistant",
+        "content": "Mainly through the EfficientNet classifier, with an additional statistical check."
+      }
+    ],
+    "question": "Which test is that?",
+    "evidence": [
+      "chi-square statistical analysis provides supplementary evidence for LSB-based concealment"
+    ],
+    "question_type": "method",
+    "followup_kind": "follow_up",
+    "answerable": true
+  },
+  {
+    "id": "dlp-fu-07",
+    "paper": "sample_paper_dlp.pdf",
+    "history": [
+      {
+        "role": "user",
+        "content": "What does the paper say about its visible-information experiment?"
+      },
+      {
+        "role": "assistant",
+        "content": "It was run on a small sample of representative image categories."
+      }
+    ],
+    "question": "Can those results be generalised?",
+    "evidence": [
+      "the results (in terms of the confidence and risk percentages) are not to be taken as representative of the performance of the general population"
+    ],
+    "question_type": "conceptual",
+    "followup_kind": "follow_up",
+    "answerable": true
+  },
+  {
+    "id": "dlp-fu-08",
+    "paper": "sample_paper_dlp.pdf",
+    "history": [
+      {
+        "role": "user",
+        "content": "What OCR engine does the framework use?"
+      },
+      {
+        "role": "assistant",
+        "content": "It uses Tesseract OCR through pytesseract."
+      }
+    ],
+    "question": "What accuracy did the five-class steganalysis task reach?",
+    "evidence": [
+      "The accuracy of the five-class steganalysis task is reported to be 78.40%"
+    ],
+    "question_type": "numerical",
+    "followup_kind": "topic_switch",
+    "answerable": true
+  },
+  {
+    "id": "dlp-fu-09",
+    "paper": "sample_paper_dlp.pdf",
+    "history": [
+      {
+        "role": "user",
+        "content": "How is the unified confidence score computed?"
+      },
+      {
+        "role": "assistant",
+        "content": "It is a weighted combination of the regex, NLP and OCR scores."
+      }
+    ],
+    "question": "What does PSM 11 do?",
+    "evidence": [
+      "PSM 11 (sparse-text mode, used for ID cards and forms where text is scattered)"
+    ],
+    "question_type": "method",
+    "followup_kind": "topic_switch",
+    "answerable": true
+  }
+]

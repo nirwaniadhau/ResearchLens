@@ -13,7 +13,9 @@ import re
 def normalize(text):
     text = text.lower()
     text = re.sub(r"[^a-z0-9%.\s-]", " ", text)
-    return re.sub(r"\s+", " ", text).strip()
+    # keep decimals (0.435) but drop sentence-final / dangling punctuation
+    words = [w.strip(".-") for w in text.split()]
+    return " ".join(w for w in words if w)
 
 
 def _shingles(words, n):

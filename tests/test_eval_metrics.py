@@ -54,3 +54,14 @@ def test_aggregate_shapes():
     qs = [score_question([{0}], 1, [1, 3]), score_question([set()], 1, [1, 3])]
     agg = aggregate(qs, [1, 3])
     assert agg["Hit@1"][0] == 0.5 and "MRR" in agg
+
+
+def test_sentence_final_period_does_not_break_match():
+    chunk = "analysis provides supplementary evidence for LSB-based concealment. Next sentence."
+    ev = "analysis provides supplementary evidence for LSB-based concealment"
+    assert coverage(chunk, ev) == 1.0
+
+
+def test_decimals_are_preserved():
+    from app.evaluation.passage_match import normalize
+    assert "0.435" in normalize("DCT (F1 = 0.435).").split()

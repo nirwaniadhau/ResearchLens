@@ -134,7 +134,7 @@ When a user asks a question:
 
 ### 4. Answer Generation
 
-1. The user's question and recent conversation history are considered.
+1. Follow-up questions are rewritten into a standalone retrieval query (e.g. "What are the weights?" becomes "What are the weights in the unified confidence score?"); the original question and recent history are still given to the LLM when answering.
 2. Retrieved document chunks are formatted into the prompt.
 3. Groq generates a response using the provided research-paper context.
 4. The answer includes relevant page references.
@@ -187,6 +187,16 @@ python -m app.evaluation.run_eval --dataset eval/dataset.json --papers-dir data/
 python -m app.evaluation.run_eval --no-visuals
 ```
 
+### Conversational follow-ups
+
+`eval/followups.json` holds multi-turn cases (ambiguous follow-ups and topic switches). Compare how the retrieval query is built:
+
+```
+python -m app.evaluation.followup_eval
+```
+
+It reports `question_only` vs `concat_history` (the earlier behaviour) vs `rewritten`, and saves the rewrites so runs are reproducible.
+
 Output: Hit@K, MRR with 95% bootstrap confidence intervals per strategy (FAISS / BM25 / hybrid), plus a breakdown by question type, saved to `eval/results_*.md`. Run unit tests with `pytest`.
 
 ### Key Observations
@@ -217,12 +227,14 @@ ResearchLens/
 │   │   ├── bm25.py              # keyword index
 │   │   └── hybrid.py            # EnsembleRetriever
 │   ├── generation/
+│   │   ├── query_rewriter.py    # follow-up -> standalone query
 │   │   └── llm.py               # prompt building + Groq call
 │   ├── evaluation/
 │   │   ├── run_eval.py          # multi-paper retrieval evaluation
 │   │   ├── metrics.py           # Hit@K, Recall@K, MRR, bootstrap CI
 │   │   ├── passage_match.py     # passage-level relevance
 │   │   ├── generate_questions.py# LLM-drafted questions for review
+│   │   ├── followup_eval.py     # follow-up query strategies benchmark
 │   │   ├── retrieval_eval.py    # legacy page-level Recall@K
 │   │   └── answer_eval.py       # lexical overlap + LLM judge
 │   ├── pipeline.py              # ingestion -> retriever (shared)
@@ -233,7 +245,8 @@ ResearchLens/
 ├── .streamlit/config.toml
 ├── .devcontainer/
 ├── eval/
-│   └── dataset.json             # evaluation questions
+│   ├── dataset.json             # single-turn evaluation questions
+│   └── followups.json           # multi-turn follow-up cases
 ├── tests/                       # unit tests (pytest)
 ├── main.py                      # command-line interface
 ├── streamlit_app.py             # web UI

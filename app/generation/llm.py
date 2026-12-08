@@ -1,6 +1,8 @@
 import os
 from groq import Groq
 
+from app.generation.query_rewriter import condense_question
+
 
 def create_groq_client():
     """
@@ -20,7 +22,9 @@ def answer_question(
     question,
     hybrid_retriever,
     groq_client,
-    chat_history=None
+    chat_history=None,
+    rewrite_query=True,
+    return_query=False
 ):
     """
     Answer a question using conversational RAG.
@@ -34,31 +38,16 @@ def answer_question(
         chat_history = []
 
     # ========================================================
-    # BUILD CONTEXTUAL RETRIEVAL QUERY
+    # BUILD STANDALONE RETRIEVAL QUERY
     # ========================================================
+    # Follow-ups like "What are the weights?" are rewritten into a
+    # self-contained question for retrieval. The original question
+    # and chat history are still used for answer generation below.
 
-    retrieval_query = question
-
-    if chat_history:
-
-        recent_history = chat_history[-6:]
-
-        history_text = "\n".join(
-            [
-                f"{message['role']}: {message['content']}"
-                for message in recent_history
-            ]
-        )
-
-        retrieval_query = f"""
-Previous conversation:
-
-{history_text}
-
-Current question:
-
-{question}
-"""
+    retrieval_query = (
+        condense_question(question, chat_history, groq_client)
+        if rewrite_query else question
+    )
 
     # ========================================================
     # RETRIEVE DOCUMENTS
@@ -160,5 +149,8 @@ Provide a clear and concise answer.
     )
 
     answer = response.choices[0].message.content
+
+    if return_query:
+        return answer, retrieved_docs, retrieval_query
 
     return answer, retrieved_docs
