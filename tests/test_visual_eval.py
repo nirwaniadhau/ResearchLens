@@ -53,3 +53,16 @@ def test_paired_comparison_counts_better_worse_same():
     assert s["n"] == 3
     assert (s["Hit@1"]["better"], s["Hit@1"]["worse"], s["Hit@1"]["same"]) == (1, 0, 2)
     assert s["MRR"]["mean_diff"] == 1.0 / 3
+
+
+def test_coverage_check_separates_text_visual_and_missing():
+    from app.evaluation.coverage_check import describe, find_hits
+    chunks = [
+        D(page_content="[TEXT] plain", metadata={"page": 7}),
+        D(page_content="[VISUAL ANALYSIS] Oklahoma license", metadata={"page": 7}),
+        D(page_content="Oklahoma in the parsed text", metadata={"page": 9}),
+    ]
+    assert find_hits(chunks, ["oklahoma"]) == [(7, True), (9, False)]
+    assert find_hits(chunks, ["masked records"]) == []
+    assert describe([]) == "NOT IN INDEX"
+    assert describe([(7, True)]) == "p7 (visual)"
