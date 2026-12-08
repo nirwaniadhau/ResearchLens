@@ -1,0 +1,112 @@
+[
+  {
+    "id": "dlp-v-01",
+    "paper": "sample_paper_dlp.pdf",
+    "question": "Which US state issued the sample driving license shown in the paper's visible-information evaluation?",
+    "ground_truth": "Oklahoma",
+    "must_contain": [
+      "oklahoma"
+    ],
+    "page": 7,
+    "question_type": "visual",
+    "answerable": true
+  },
+  {
+    "id": "dlp-v-02",
+    "paper": "sample_paper_dlp.pdf",
+    "question": "Which country issued the sample passport image used in the evaluation?",
+    "ground_truth": "Ireland",
+    "must_contain": [
+      "ireland|irish|irl"
+    ],
+    "page": 7,
+    "question_type": "visual",
+    "answerable": true
+  },
+  {
+    "id": "dlp-v-03",
+    "paper": "sample_paper_dlp.pdf",
+    "question": "Which field labels are drawn on the annotated driving-license image in the sensitive-region detection figure?",
+    "ground_truth": "License No., DOB, Expiry, Name and Address",
+    "must_contain": [
+      "license no",
+      "dob"
+    ],
+    "page": 9,
+    "question_type": "visual",
+    "answerable": true
+  },
+  {
+    "id": "dlp-v-04",
+    "paper": "sample_paper_dlp.pdf",
+    "question": "Which labels appear on the annotated passport image showing the detected sensitive regions?",
+    "ground_truth": "Passport/Card No., Name, Nationality / Identity, DOB and Expiry Date",
+    "must_contain": [
+      "passport/card no",
+      "nationality / identity"
+    ],
+    "page": 9,
+    "question_type": "visual",
+    "answerable": true
+  },
+  {
+    "id": "dlp-v-05",
+    "paper": "sample_paper_dlp.pdf",
+    "question": "In the risk-level distribution pie chart, which colour is the High / Sensitive slice?",
+    "ground_truth": "Orange",
+    "must_contain": [
+      "orange"
+    ],
+    "page": 8,
+    "question_type": "visual",
+    "answerable": true
+  },
+  {
+    "id": "dlp-v-06",
+    "paper": "sample_paper_dlp.pdf",
+    "question": "In the system architecture diagram, what does the vision path consist of?",
+    "ground_truth": "Document Type Classification, with CLIP zero-shot / OpenCV fallback",
+    "must_contain": [
+      "document type classification"
+    ],
+    "page": 4,
+    "question_type": "visual",
+    "answerable": true
+  },
+  {
+    "id": "dlp-v-07",
+    "paper": "sample_paper_dlp.pdf",
+    "question": "In the architecture diagram, which stage comes right after risk classification?",
+    "ground_truth": "Sensitive Content Protection (highlight / redact)",
+    "must_contain": [
+      "sensitive content protection"
+    ],
+    "page": 4,
+    "question_type": "visual",
+    "answerable": true
+  },
+  {
+    "id": "dlp-v-08",
+    "paper": "sample_paper_dlp.pdf",
+    "question": "What does the Secure Reporting and Audit stage of the architecture figure include?",
+    "ground_truth": "Encrypted report, audit log and masked records",
+    "must_contain": [
+      "masked records"
+    ],
+    "page": 4,
+    "question_type": "visual",
+    "answerable": true
+  },
+  {
+    "id": "dlp-v-09",
+    "paper": "sample_paper_dlp.pdf",
+    "question": "What is the block called that merges the OCR path, NLP analysis and vision path on the visible-information side of the architecture diagram?",
+    "ground_truth": "Visible Leakage Evidence",
+    "must_contain": [
+      "visible leakage evidence"
+    ],
+    "page": 4,
+    "question_type": "visual",
+    "answerable": true
+  }
+]

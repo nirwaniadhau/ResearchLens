@@ -26,7 +26,7 @@ from collections import defaultdict
 from app.evaluation.metrics import (
     aggregate, bootstrap_ci, markdown_table, mean, score_question
 )
-from app.evaluation.passage_match import covered_evidence
+from app.evaluation.passage_match import contains_terms, covered_evidence
 
 MAX_K = 10
 STRATEGIES = ("faiss", "bm25", "hybrid")
@@ -39,6 +39,10 @@ def load_dataset(path):
 
 def covered_sets(docs, item, threshold):
     """Per-rank sets of covered evidence indices (or relevant pages)."""
+    terms = item.get("must_contain")
+    if terms:  # fact-level: the chunk must state the figure-only facts
+        return [{0} if contains_terms(d.page_content, terms) else set()
+                for d in docs], 1
     evidence = item.get("evidence")
     if evidence:
         return [covered_evidence(d.page_content, evidence, threshold)
@@ -112,6 +116,7 @@ def evaluate(dataset, papers_dir, cache_dir, use_visuals, ks, threshold,
     for item in dataset:
         if item.get("answerable", True) and (
             item.get("evidence") or item.get("relevant_pages")
+            or item.get("must_contain")
         ):
             by_paper[item.get("paper", "")].append(item)
 
@@ -139,6 +144,23 @@ def evaluate(dataset, papers_dir, cache_dir, use_visuals, ks, threshold,
             detail.append(row)
 
     return per_strategy, detail
+
+
+def relevance_label(dataset):
+    """Say honestly how relevance was judged for the questions used."""
+    counts = {"passage-level (evidence quote)": 0,
+              "fact-level (figure-only facts)": 0,
+              "page-level (legacy)": 0}
+    for item in dataset:
+        if not item.get("answerable", True):
+            continue
+        if item.get("must_contain"):
+            counts["fact-level (figure-only facts)"] += 1
+        elif item.get("evidence"):
+            counts["passage-level (evidence quote)"] += 1
+        elif item.get("relevant_pages"):
+            counts["page-level (legacy)"] += 1
+    return ", ".join(f"{n} {name}" for name, n in counts.items() if n)
 
 
 def by_type_table(per_strategy, ks):
@@ -191,7 +213,8 @@ def main():
     report = [
         f"# Retrieval evaluation ({mode})",
         f"{n_q} answerable questions, {n_papers} paper(s). "
-        "Passage-level relevance. Values are mean (95% bootstrap CI).",
+        f"Relevance: {relevance_label(dataset)}. "
+        "Values are mean (95% bootstrap CI).",
         "", markdown_table(agg, metric_names), "",
         "## By question type", "", by_type_table(per_strategy, args.ks),
     ]

@@ -189,6 +189,18 @@ python -m app.evaluation.run_eval --dataset eval/dataset.json --papers-dir data/
 python -m app.evaluation.run_eval --no-visuals
 ```
 
+### Do the visuals help? (figure-only questions)
+
+`eval/visual_questions.json` asks about facts that appear **only in figures** (e.g. which state issued the sample licence, what the architecture diagram contains). A chunk is relevant if it states those facts, so a text-only index cannot score unless the parser already captured the figure text.
+
+```
+python -m app.evaluation.run_eval --dataset eval/visual_questions.json --out eval/visual_results
+python -m app.evaluation.run_eval --dataset eval/visual_questions.json --out eval/visual_results --no-visuals
+python -m app.evaluation.compare_runs eval/visual_results_text.json eval/visual_results_mm.json
+```
+
+`compare_runs` is a paired test over the same questions, which is the right way to ask whether visuals helped.
+
 ### Conversational follow-ups
 
 `eval/followups.json` holds multi-turn cases (ambiguous follow-ups and topic switches). Compare how the retrieval query is built:
@@ -236,6 +248,7 @@ ResearchLens/
 │   │   ├── metrics.py           # Hit@K, Recall@K, MRR, bootstrap CI
 │   │   ├── passage_match.py     # passage-level relevance
 │   │   ├── generate_questions.py# LLM-drafted questions for review
+│   │   ├── compare_runs.py      # paired comparison of two runs
 │   │   ├── followup_eval.py     # follow-up query strategies benchmark
 │   │   ├── retrieval_eval.py    # legacy page-level Recall@K
 │   │   └── answer_eval.py       # lexical overlap + LLM judge
@@ -248,7 +261,8 @@ ResearchLens/
 ├── .devcontainer/
 ├── eval/
 │   ├── dataset.json             # single-turn evaluation questions
-│   └── followups.json           # multi-turn follow-up cases
+│   ├── followups.json           # multi-turn follow-up cases
+│   └── visual_questions.json    # figure-only questions (fact-level relevance)
 ├── tests/                       # unit tests (pytest)
 ├── main.py                      # command-line interface
 ├── streamlit_app.py             # web UI

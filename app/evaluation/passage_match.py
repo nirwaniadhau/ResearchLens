@@ -46,3 +46,19 @@ def covered_evidence(chunk_text, evidence_list, threshold=0.7):
         i for i, ev in enumerate(evidence_list)
         if coverage(chunk_text, ev) >= threshold
     }
+
+
+def contains_terms(chunk_text, terms):
+    """
+    Fact-level relevance: every term must appear in the chunk.
+    A term may list alternatives separated by '|' ("ireland|irish|irl").
+    Matching is on whole words after the same normalisation as above.
+    """
+    text = " " + normalize(chunk_text) + " "
+    for term in terms:
+        alternatives = [normalize(a) for a in term.split("|") if a.strip()]
+        if not any(" " + a + " " in text or re.search(
+                r"(?<![a-z0-9])" + re.escape(a) + r"(?![a-z0-9])", text)
+                   for a in alternatives):
+            return False
+    return True
